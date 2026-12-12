@@ -88,6 +88,11 @@ passengerForm.onsubmit = function (event) {
 
     const name = document.getElementById("passenger").value.trim();
     const departed = new Date(date.value + "T" + selectedFlight.time) <= new Date();
+    if (!departed && !saveBooking(name, trip.textContent)) {
+        confirmation.hidden = false;
+        confirmation.textContent = "Could not save this booking. Check browser storage and try again.";
+        return;
+    }
     clearBooking();
     confirmation.hidden = false;
     confirmation.textContent = departed
@@ -95,3 +100,66 @@ passengerForm.onsubmit = function (event) {
         : "Demo booking confirmed for " + name + ". " + trip.textContent;
     confirmation.scrollIntoView({ block: "nearest" });
 };
+
+const storageKey = "flightDemo.bookings";
+const bookingsList = document.getElementById("bookings");
+const bookingStatus = document.getElementById("bookingStatus");
+
+function readBookings() {
+    const bookings = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+    if (!Array.isArray(bookings) || !bookings.every(b => b &&
+        typeof b.id === "string" && typeof b.name === "string" && typeof b.trip === "string")) {
+        throw new Error("Invalid booking data");
+    }
+    return bookings;
+}
+
+function saveBooking(name, trip) {
+    try {
+        const bookings = readBookings();
+        bookings.unshift({ id: crypto.randomUUID(), name, trip });
+        localStorage.setItem(storageKey, JSON.stringify(bookings));
+    } catch {
+        return false;
+    }
+    showBookings();
+    return true;
+}
+
+function cancelBooking(booking) {
+    if (!confirm("Cancel the booking for " + booking.name + "?")) return;
+    try {
+        const remaining = readBookings().filter(b => b.id !== booking.id);
+        localStorage.setItem(storageKey, JSON.stringify(remaining));
+    } catch {
+        bookingStatus.textContent = "Could not cancel this booking. Check browser storage.";
+        return;
+    }
+    confirmation.hidden = true;
+    showBookings();
+}
+
+function showBookings() {
+    bookingsList.replaceChildren();
+    let bookings;
+    try {
+        bookings = readBookings();
+    } catch {
+        bookingStatus.textContent = "Could not load saved bookings.";
+        return;
+    }
+    bookingStatus.textContent = bookings.length ? "" : "No bookings yet.";
+    for (const booking of bookings) {
+        const item = document.createElement("li");
+        const name = document.createElement("strong");
+        name.textContent = booking.name;
+        const button = document.createElement("button");
+        button.textContent = "Cancel booking";
+        button.onclick = () => cancelBooking(booking);
+        item.append(name, booking.trip, button);
+        bookingsList.append(item);
+    }
+}
+
+window.addEventListener("storage", showBookings);
+showBookings();

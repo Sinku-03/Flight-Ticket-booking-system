@@ -73,14 +73,31 @@ button:hover {
     overflow-wrap: anywhere;
 }
 
-#flights {
+#history {
+    max-width: 440px;
+    margin: 32px auto;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+#bookings strong {
+    display: block;
+}
+
+#bookings button {
+    margin-top: 12px;
+    background: #fff0f0;
+    color: #982222;
+}
+
+#flights, #bookings {
     max-width: 440px;
     margin: 16px auto;
     padding: 0;
     list-style: none;
 }
 
-#flights li {
+#flights li, #bookings li {
     background: white;
     border-left: 4px solid #145cce;
     border-radius: 6px;

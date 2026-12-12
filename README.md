@@ -14,6 +14,10 @@ Download and extract the repository ZIP or clone the repository. Open `index.htm
 4. Click **Book Now** and enter a fictional name and email address.
 5. Click **Confirm demo booking** to see the trip summary, or **Cancel** to return to the results.
 
-The demo does not save bookings, send emails or reserve real tickets.
+## My Bookings
+
+Refresh the page in the same browser to see saved trips under **My Bookings**. Choose **Cancel booking** and confirm to remove a trip.
+
+The demo stores the passenger name and trip details in browser localStorage. Anyone using the same browser profile can see them. Clearing site data removes the bookings. The demo does not store email addresses, send emails or reserve real tickets.
 
 The sample routes run in both directions between Delhi and Mumbai, Delhi and Kolkata, and Mumbai and Bengaluru. The schedule repeats daily and hides departures that have already passed according to your device clock.
