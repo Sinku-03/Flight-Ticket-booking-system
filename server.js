@@ -14,6 +14,12 @@ db.exec(`
         pnr TEXT PRIMARY KEY, owner INTEGER REFERENCES users(id),
         name TEXT, trip TEXT, flight TEXT, seats TEXT
     );
+    CREATE TABLE IF NOT EXISTS return_legs (
+        pnr TEXT PRIMARY KEY REFERENCES tickets(pnr) ON DELETE CASCADE,
+        flight TEXT NOT NULL, seats TEXT NOT NULL
+    );
+    CREATE VIEW IF NOT EXISTS reserved_seats AS
+        SELECT flight,seats FROM tickets UNION ALL SELECT flight,seats FROM return_legs;
     CREATE TABLE IF NOT EXISTS admin (
         slot INTEGER PRIMARY KEY CHECK(slot=1), owner INTEGER REFERENCES users(id)
     );
@@ -40,7 +46,7 @@ const scheduleSQL = 'SELECT id,origin AS "from",destination AS "to",airline,time
 const findFlight = db.prepare(scheduleSQL + " WHERE id=?");
 function hasTickets(f) {
     const prefix = [f.from, f.to, f.airline, f.time, ""].join("|");
-    return !!db.prepare("SELECT 1 FROM tickets WHERE instr(flight,?)=1 LIMIT 1").get(prefix);
+    return !!db.prepare("SELECT 1 FROM reserved_seats WHERE instr(flight,?)=1 LIMIT 1").get(prefix);
 }
 
 function changeFlight(route, data) {
@@ -95,7 +101,7 @@ function state(user) {
     const flights = db.prepare(scheduleSQL + " ORDER BY id").all();
     if (!user) return { email: null, bookings: [], occupied: [], paused, flights };
     const bookings = db.prepare("SELECT pnr,name,trip FROM tickets WHERE owner=? ORDER BY rowid DESC").all(user.id);
-    const occupied = db.prepare("SELECT flight,seats FROM tickets").all();
+    const occupied = db.prepare("SELECT flight,seats FROM reserved_seats").all();
     for (const row of occupied) row.seats = JSON.parse(row.seats);
     const result = { email: user.email, bookings, occupied, paused, flights };
     if (isAdmin(user.id)) {
@@ -147,35 +153,54 @@ function manage(user, route, data) {
     return state(user);
 }
 
-function reserve(user, data) {
-    const { id, date, passengers, seats, method } = data;
+function validateLeg(data, passengers) {
+    const { id, date, seats } = data;
     const f = Number.isInteger(id) && findFlight.get(id);
     check(f && f.revision === data.revision, "The schedule or fare changed. Search again.");
     check(/^\d{4}-\d{2}-\d{2}$/.test(date));
     check(!db.prepare("SELECT 1 FROM paused WHERE flight=?").get(id), "This departure is paused.");
     check(Date.parse(date) > 0 && new Date(date).toISOString().startsWith(date));
     check(new Date(date + "T" + f.time) > new Date(), "Flight has departed.");
-    check(["UPI", "Debit card", "Credit card"].includes(method));
-    check(Array.isArray(passengers) && passengers.length >= 1 && passengers.length <= 6);
-    check(passengers.every(n => typeof n === "string" && n.trim() && n.length <= 80));
     check(Array.isArray(seats) && seats.length === passengers.length && new Set(seats).size === seats.length);
     check(seats.every(s => typeof s === "string" && /^[1-5][A-D]$/.test(s)));
 
     const flight = [f.from, f.to, f.airline, f.time, date].join("|");
-    const name = passengers.map((n,i) => n.trim() + " (Seat " + seats[i] + ")").join(", ");
-    const total = (f.fare * seats.length).toLocaleString("en-IN");
-    const trip = f.from + " to " + f.to + " on " + date + " | " + f.airline +
-        " " + f.time + " – " + f.arrival + (f.arrival < f.time ? " (+1 day)" : "") +
-        " | Total ₹" + total + " | Demo payment via " + method;
+    const taken = db.prepare("SELECT seats FROM reserved_seats WHERE flight=?").all(flight)
+        .flatMap(row => JSON.parse(row.seats));
+    check(!seats.some(s => taken.includes(s)), "Seat already booked. Choose another seat.");
+    const arrival = new Date(date + "T" + f.arrival);
+    if (f.arrival < f.time) arrival.setDate(arrival.getDate() + 1);
+    const summary = f.from + " to " + f.to + " on " + date + " | " + f.airline +
+        " " + f.time + " - " + f.arrival + (f.arrival < f.time ? " (+1 day)" : "");
+    return { f, flight, arrival, summary, seats };
+}
 
+function reserve(user, data) {
+    const { passengers, method, inbound } = data;
+    check(["UPI", "Debit card", "Credit card"].includes(method));
+    check(Array.isArray(passengers) && passengers.length >= 1 && passengers.length <= 6);
+    check(passengers.every(n => typeof n === "string" && n.trim() && n.length <= 80));
     db.exec("BEGIN IMMEDIATE");
     try {
-        const taken = db.prepare("SELECT seats FROM tickets WHERE flight=?").all(flight)
-            .flatMap(row => JSON.parse(row.seats));
-        check(!seats.some(s => taken.includes(s)), "Seat already booked. Choose another seat.");
+        const out = validateLeg(data, passengers);
+        const back = inbound ? validateLeg(inbound, passengers) : null;
+        if (back) {
+            check(back.f.from.toLowerCase() === out.f.to.toLowerCase() &&
+                back.f.to.toLowerCase() === out.f.from.toLowerCase(), "Invalid return route.");
+            check(new Date(inbound.date + "T" + back.f.time) > out.arrival,
+                "Return flight must depart after arrival.");
+        }
+        const name = passengers.map((n,i) => n.trim() + (back ?
+            " (Outbound " + out.seats[i] + ", return " + back.seats[i] + ")" :
+            " (Seat " + out.seats[i] + ")")).join(", ");
+        const total = (out.f.fare + (back?.f.fare || 0)) * passengers.length;
+        const trip = out.summary + (back ? " | Return: " + back.summary : "") +
+            " | Total ₹" + total.toLocaleString("en-IN") + " | Demo payment via " + method;
         const pnr = crypto.randomBytes(5).toString("hex").toUpperCase();
         db.prepare("INSERT INTO tickets VALUES(?,?,?,?,?,?)")
-            .run(pnr, user.id, name, trip, flight, JSON.stringify(seats));
+            .run(pnr, user.id, name, trip, out.flight, JSON.stringify(out.seats));
+        if (back) db.prepare("INSERT INTO return_legs VALUES(?,?,?)")
+            .run(pnr, back.flight, JSON.stringify(back.seats));
         db.exec("COMMIT");
         return pnr;
     } catch (error) {

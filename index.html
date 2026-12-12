@@ -17,7 +17,7 @@
         </nav>
         <div class="banner">
             <div>
-                <small>ONE-WAY · DOMESTIC</small>
+                <small>DOMESTIC FLIGHTS</small>
                 <h1>Where to next?</h1>
                 <p>Find a flight for up to six passengers.</p>
             </div>
@@ -50,6 +50,10 @@
         </form>
     </dialog>
     <form id="flightForm">
+        <div class="tripType">
+            <label><input type="radio" name="journey" checked> One-way</label>
+            <label><input type="radio" name="journey" id="roundTrip"> Round trip</label>
+        </div>
         <p>
             <label for="from">From</label>
             <input type="text" list="cities" id="from" placeholder="Delhi" required>
@@ -61,6 +65,10 @@
         <p>
             <label for="date">Departure date</label>
             <input type="date" id="date" required>
+        </p>
+        <p id="returnField" hidden>
+            <label for="returnDate">Return date</label>
+            <input type="date" id="returnDate" disabled>
         </p>
         <button type="submit">Search flights</button>
     </form>
@@ -74,7 +82,7 @@
         <option value="Kolkata">
     </datalist>
     <section id="filters" aria-label="Filter and sort flights" hidden>
-        <label>Airline
+            <label>Outbound airline
             <select id="airlineFilter">
                 <option value="">All airlines</option>
             </select>
@@ -82,7 +90,7 @@
         <label>Max fare per person (₹)
             <input id="maxFare" type="number" min="0" placeholder="No limit">
         </label>
-        <label>Departure
+            <label>Outbound departure
             <select id="timeFilter">
                 <option value="">Any time</option>
                 <option value="morning">Before noon</option>
@@ -115,10 +123,15 @@
         </select>
         <p id="fare" aria-live="polite"></p>
         <fieldset>
-            <legend>Choose one seat per passenger</legend>
+            <legend>Outbound seats</legend>
             <p>White = available · Blue = selected · Grey = booked</p>
-            <div id="seatMap"></div>
+            <div class="seatMap" id="seatMap"></div>
             <div id="seatStatus" role="status"></div>
+        </fieldset>
+        <fieldset id="returnSection" hidden>
+            <legend>Return seats</legend>
+            <div class="seatMap" id="returnMap"></div>
+            <div id="returnStatus" role="status"></div>
         </fieldset>
         <p>Use fictional details for this demo.</p>
         <div id="names"></div>

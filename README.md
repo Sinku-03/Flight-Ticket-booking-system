@@ -25,6 +25,12 @@ The payment is simulated. Only the method label is included in the trip summary.
 
 The group shares one PNR and one printable ticket. Cancelling the booking releases every seat in the group.
 
+## Try a round trip
+
+Select **Round trip**, enter Delhi to Mumbai, and choose tomorrow for departure and the following day for return. Search results pair each outbound flight with a return that departs after arrival, including overnight flights. The airline and departure filters apply to the outbound flight. Price sorting and the maximum fare use the combined price per passenger.
+
+With the original sample fares, the 08:30 IndiGo flight and the 14:20 Akasa Air return cost ₹4,500 + ₹4,100 = ₹8,600 per passenger. Choose one seat for each passenger on each flight. Both directions share one demo payment, one PNR and one printable ticket. Cancelling that PNR releases both sets of seats.
+
 ## My Bookings
 
 Each departure has 20 seats. White seats are available, blue marks your selection and grey seats are booked. Seats are shared across users. Regular users can view and cancel their own bookings. An assigned admin can review and cancel any booking.

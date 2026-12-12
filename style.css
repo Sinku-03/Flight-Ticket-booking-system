@@ -179,14 +179,14 @@ fieldset {
     font-weight: normal;
 }
 
-#seatMap {
+.seatMap {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 8px;
     margin-bottom: 12px;
 }
 
-#seatMap label {
+.seatMap label {
     position: relative;
     margin: 0;
     padding: 10px 0;
@@ -196,27 +196,27 @@ fieldset {
     cursor: pointer;
 }
 
-#seatMap label:nth-child(4n+2) {
+.seatMap label:nth-child(4n+2) {
     margin-right: 10px;
 }
 
-#seatMap input {
+.seatMap input {
     position: absolute;
     opacity: 0;
     width: 1px;
 }
 
-#seatMap label:focus-within {
+.seatMap label:focus-within {
     outline: 2px solid #173354;
     outline-offset: 2px;
 }
 
-#seatMap label:has(:checked) {
+.seatMap label:has(:checked) {
     background: #145cce;
     color: white;
 }
 
-#seatMap label:has(:disabled), button:disabled {
+.seatMap label:has(:disabled), button:disabled {
     background: #e1e6ed;
     border-color: #ccd3dd;
     color: #526174;
@@ -529,4 +529,34 @@ nav {
     border-radius: 12px;
     line-height: 1.6;
     overflow-wrap: anywhere;
+}
+
+.tripType {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 24px;
+}
+
+.tripType label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+#flightForm .tripType input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: #145cce;
+}
+
+@media (min-width: 801px) {
+    #flightForm:has(#roundTrip:checked) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    #flightForm:has(#roundTrip:checked) button {
+        grid-column: 1 / -1;
+    }
 }

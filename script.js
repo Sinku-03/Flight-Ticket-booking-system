@@ -20,9 +20,25 @@ const seatMap = document.getElementById("seatMap");
 const seatStatus = document.getElementById("seatStatus");
 const confirmBooking = document.getElementById("confirmBooking");
 
-function flightKey() {
-    const { from, to, airline, time } = selectedFlight;
-    return [from, to, airline, time, date.value].join("|");
+const roundTrip = document.getElementById("roundTrip");
+const returnDate = document.getElementById("returnDate");
+const returnSection = document.getElementById("returnSection");
+const returnMap = document.getElementById("returnMap");
+const returnStatus = document.getElementById("returnStatus");
+let returnSeats = [];
+
+function syncDates() {
+    document.getElementById("returnField").hidden = !roundTrip.checked;
+    returnDate.disabled = !roundTrip.checked;
+    returnDate.required = roundTrip.checked;
+    returnDate.min = date.value || date.min;
+}
+syncDates();
+
+function seatText(i) {
+    const out = seats[i] || "choose seat";
+    return selectedFlight.inbound ? "Outbound " + out + " / Return " +
+        (returnSeats[i] || "choose seat") : "Seat " + out;
 }
 
 const count = document.getElementById("count");
@@ -35,6 +51,7 @@ function updatePassengers() {
     const oldNames = Array.from(names.querySelectorAll("input"), input => input.value);
     names.replaceChildren();
     seats.length = size;
+    returnSeats.length = selectedFlight.inbound ? size : 0;
     const price = selectedFlight.fare;
     fare.textContent = size + " × ₹" + price.toLocaleString("en-IN") +
         " | Total ₹" + (size * price).toLocaleString("en-IN");
@@ -54,16 +71,19 @@ function updatePassengers() {
 
 count.onchange = updatePassengers;
 
-function occupiedSeats(bookings) {
-    return bookings.filter(b => b.flight === flightKey())
-        .flatMap(b => b.seats || [b.seat]);
-}
-
 function showSeats() {
     if (!selectedFlight) return;
+    drawSeats(selectedFlight, date.value, seats, seatMap, seatStatus);
+    returnSection.hidden = !selectedFlight.inbound;
+    if (selectedFlight.inbound) {
+        drawSeats(selectedFlight.inbound, returnDate.value, returnSeats, returnMap, returnStatus);
+    }
+}
+
+function drawSeats(flight, day, seats, seatMap, seatStatus) {
     seatMap.replaceChildren();
-    confirmBooking.disabled = true;
-    const taken = occupiedSeats(state.occupied);
+    const key = [flight.from, flight.to, flight.airline, flight.time, day].join("|");
+    const taken = state.occupied.filter(b => b.flight === key).flatMap(b => b.seats);
 
     seats.forEach((seat, i) => {
         if (taken.includes(seat)) seats[i] = null;
@@ -71,11 +91,10 @@ function showSeats() {
 
     function updateLabels() {
         names.querySelectorAll("span").forEach((label, i) => {
-            label.textContent = "Passenger " + (i + 1) + " · " +
-                (seats[i] ? "Seat " + seats[i] : "Choose seat");
+            label.textContent = "Passenger " + (i + 1) + " · " + seatText(i);
         });
         const next = seats.findIndex(seat => !seat);
-        confirmBooking.disabled = next !== -1;
+        confirmBooking.disabled = !allSeatsSelected();
         if (20 - taken.length < seats.length) {
             seatStatus.textContent = "Too few seats. Reduce the group size or choose another flight.";
         } else {
@@ -112,7 +131,15 @@ function showSeats() {
     updateLabels();
 }
 
+function allSeatsSelected() {
+    const size = Number(count.value);
+    return seats.filter(Boolean).length === size &&
+        (!selectedFlight.inbound || returnSeats.filter(Boolean).length === size);
+}
+
 function clearBooking() {
+    returnSeats = [];
+    returnMap.replaceChildren();
     passengerForm.reset();
     names.replaceChildren();
     seats = [];
@@ -144,6 +171,7 @@ filters.oninput = displayFlights;
 document.getElementById("resetFilters").onclick = resetFilters;
 
 form.oninput = function () {
+    syncDates();
     clearBooking();
     filters.hidden = true;
     result.textContent = "";
@@ -170,6 +198,20 @@ form.onsubmit = function (event) {
             new Date(date.value + "T" + flight.time) > new Date();
     });
 
+    if (roundTrip.checked) {
+        const returns = flights.filter(f => !state.paused.includes(f.id) &&
+            f.from.toLowerCase() === to && f.to.toLowerCase() === from);
+        searchResults = searchResults.flatMap(out => {
+            const landing = new Date(date.value + "T" + out.arrival);
+            if (out.arrival < out.time) landing.setDate(landing.getDate() + 1);
+            return returns.filter(back => new Date(returnDate.value + "T" + back.time) > landing)
+                .map(inbound => ({ ...out, inbound, fare: out.fare + inbound.fare }));
+        });
+    }
+    if (roundTrip.checked && !searchResults.length) {
+        result.textContent = "No matching round trips. Try a later return date or another route.";
+        return;
+    }
     if (searchResults.length === 0) {
         result.textContent = "No flights found. Try another route or departure date.";
         return;
@@ -209,7 +251,8 @@ function displayFlights() {
         return;
     }
     result.textContent = matches[0].from + " to " + matches[0].to + " · " + date.value +
-        " · Showing " + matches.length + " of " + searchResults.length + " demo flights";
+        (roundTrip.checked ? " · Return " + returnDate.value : "") +
+        " · Showing " + matches.length + " of " + searchResults.length + " options";
     for (const flight of matches) {
         const item = document.createElement("li");
         const airline = document.createElement("strong");
@@ -218,6 +261,11 @@ function displayFlights() {
         departure.textContent = times(flight);
         const price = document.createElement("strong");
         price.textContent = "₹" + flight.fare.toLocaleString("en-IN") + " / person";
+        if (flight.inbound) {
+            airline.textContent = "Outbound · " + flight.airline + " " + times(flight);
+            departure.textContent = "Return · " + flight.inbound.airline + " " + times(flight.inbound);
+            price.textContent += " round trip";
+        }
         item.append(airline, departure, price);
         const button = document.createElement("button");
         button.textContent = "Book Now";
@@ -227,6 +275,10 @@ function displayFlights() {
             selectedFlight = flight;
             trip.textContent = flight.from + " to " + flight.to + " on " + date.value +
                 " | " + flight.airline + " " + times(flight);
+            if (flight.inbound) {
+                trip.textContent += " | Return on " + returnDate.value + " · " +
+                    flight.inbound.airline + " " + times(flight.inbound);
+            }
             passengerForm.hidden = false;
             updatePassengers();
             count.focus();
@@ -248,10 +300,10 @@ passengerForm.onsubmit = function (event) {
     if (!selectedFlight) return;
 
     const passengers = Array.from(names.querySelectorAll("input"), input => input.value.trim());
-    if (seats.filter(Boolean).length !== passengers.length || passengers.includes("")) return;
+    if (!allSeatsSelected() || passengers.includes("")) return;
     confirmation.hidden = true;
     paymentForm.reset();
-    paymentNames.textContent = passengers.map((person, i) => person + " (Seat " + seats[i] + ")").join(", ");
+    paymentNames.textContent = passengers.map((person, i) => person + " (" + seatText(i) + ")").join(", ");
     document.getElementById("paymentTrip").textContent = trip.textContent;
     document.getElementById("paymentFare").textContent = fare.textContent;
     checkout.showModal();
@@ -370,6 +422,12 @@ paymentForm.onsubmit = async function (event) {
             date: date.value,
             passengers: Array.from(names.querySelectorAll("input"), el => el.value.trim()),
             seats,
+            inbound: selectedFlight.inbound ? {
+                id: selectedFlight.inbound.id,
+                revision: selectedFlight.inbound.revision,
+                date: returnDate.value,
+                seats: returnSeats
+            } : null,
             method: method.value
         });
         const ticket = result.bookings.find(b => b.pnr === result.pnr);
