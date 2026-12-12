@@ -14,7 +14,10 @@ Download and extract the repository ZIP or clone the repository. Open `index.htm
    Filter by airline, maximum fare per person or departure time. Sort by fare or departure time. **Reset** restores all results for the route and date.
 4. Click **Book Now** and choose the passenger count to see the total fare.
 5. Select seats in passenger order. To change a seat, deselect it and choose another. Check the seat beside each passenger before confirming.
-6. Enter a fictional name for each passenger and one contact email. Click **Confirm demo booking**.
+6. Enter a fictional name for each passenger and one contact email. Click **Continue to payment**.
+7. Review the seats and total. Choose UPI, debit card or credit card and click **Confirm demo payment** to save the booking. **Back to passengers** lets you edit the details first.
+
+The payment is simulated. Only the method label is included in the trip summary. No payment credentials are requested and no money changes hands.
 
 The group shares one PNR and one printable ticket. Cancelling the booking releases every seat in the group.
 

@@ -394,7 +394,36 @@ fieldset {
     color: #173354;
 }
 
-#passengerForm h2 {
+#checkout {
+    width: min(92%, 450px);
+    padding: 0;
+    border: 0;
+    border-radius: 14px;
+    color: inherit;
+    overflow-wrap: anywhere;
+}
+
+#checkout::backdrop {
+    background: #102d5699;
+}
+
+#paymentFare {
+    color: #145cce;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+#method {
+    margin-bottom: 16px;
+}
+
+#back {
+    background: #eef5ff;
+    color: #173354;
+    margin-top: 10px;
+}
+
+#paymentTitle, #passengerForm h2 {
     margin-top: 0;
 }
 

@@ -247,15 +247,34 @@ function displayFlights() {
     }
 }
 
+const checkout = document.getElementById("checkout");
+const paymentForm = document.getElementById("paymentForm");
+const paymentNames = document.getElementById("paymentNames");
+const method = document.getElementById("method");
+
+document.getElementById("back").onclick = () => checkout.close();
+
 passengerForm.onsubmit = function (event) {
     event.preventDefault();
     if (!selectedFlight) return;
 
     const passengers = Array.from(names.querySelectorAll("input"), input => input.value.trim());
     if (seats.filter(Boolean).length !== passengers.length || passengers.includes("")) return;
-    const name = passengers.map((person, i) => person + " (Seat " + seats[i] + ")").join(", ");
+    confirmation.hidden = true;
+    paymentForm.reset();
+    paymentNames.textContent = passengers.map((person, i) => person + " (Seat " + seats[i] + ")").join(", ");
+    document.getElementById("paymentTrip").textContent = trip.textContent;
+    document.getElementById("paymentFare").textContent = fare.textContent;
+    checkout.showModal();
+};
+
+paymentForm.onsubmit = function (event) {
+    event.preventDefault();
+    if (!checkout.open || !selectedFlight || !method.value) return;
+    checkout.close();
+    const name = paymentNames.textContent;
     const departed = new Date(date.value + "T" + selectedFlight.time) <= new Date();
-    const summary = trip.textContent + " | " + fare.textContent;
+    const summary = trip.textContent + " | " + fare.textContent + " | Demo payment via " + method.value;
     const pnr = departed ? null : saveBooking(name, summary, seats);
     if (!departed && !pnr) {
         confirmation.hidden = false;
@@ -266,7 +285,7 @@ passengerForm.onsubmit = function (event) {
     confirmation.hidden = false;
     confirmation.textContent = departed
         ? "This flight has departed. Please search again."
-        : "Demo booking confirmed for " + name + ". PNR " + pnr + " | " + summary;
+        : "Demo payment successful. Booking confirmed for " + name + ". PNR " + pnr + " | " + summary;
     confirmation.scrollIntoView({ block: "nearest" });
 };
 
@@ -367,5 +386,13 @@ function showBookings() {
 window.addEventListener("afterprint", function () {
     document.querySelector("#bookings .printing")?.classList.remove("printing");
 });
-window.addEventListener("storage", showBookings);
+window.addEventListener("storage", function (event) {
+    if (event.key !== storageKey && event.key !== null) return;
+    if (checkout.open) {
+        checkout.close();
+        confirmation.hidden = false;
+        confirmation.textContent = "Saved bookings changed. Review your seats before continuing.";
+    }
+    showBookings();
+});
 showBookings();

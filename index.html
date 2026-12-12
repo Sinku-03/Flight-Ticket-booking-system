@@ -110,9 +110,27 @@
             <label for="email">Contact email</label>
             <input type="email" id="email" required>
         </p>
-        <button id="confirmBooking" type="submit">Confirm demo booking</button>
+        <button id="confirmBooking" type="submit">Continue to payment</button>
         <button type="button" id="cancel">Cancel</button>
     </form>
+    <dialog id="checkout" aria-labelledby="paymentTitle">
+        <form id="paymentForm">
+            <h2 id="paymentTitle">Demo payment</h2>
+            <p id="paymentTrip"></p>
+            <p id="paymentNames"></p>
+            <p id="paymentFare"></p>
+            <label for="method">Payment method</label>
+            <select id="method" required>
+                <option value="">Choose a method</option>
+                <option>UPI</option>
+                <option>Debit card</option>
+                <option>Credit card</option>
+            </select>
+            <p>This is a simulation. No money will be charged.</p>
+            <button type="submit">Confirm demo payment</button>
+            <button type="button" id="back">Back to passengers</button>
+        </form>
+    </dialog>
     <p id="confirmation" role="status" hidden></p>
     <section id="history">
         <h2>My Bookings</h2>
