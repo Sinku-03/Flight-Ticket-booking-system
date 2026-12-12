@@ -1,6 +1,6 @@
 # Flight Ticket Booking System
 
-I'm rebuilding my BCA project using HTML, CSS and JavaScript. You can search a sample flight schedule and compare departure times and fares. Ticket booking is still planned.
+I'm rebuilding my BCA project using HTML, CSS and JavaScript. You can search sample flights, compare fares and try a single-passenger booking.
 
 ## How to run
 
@@ -11,5 +11,9 @@ Download and extract the repository ZIP or clone the repository. Open `index.htm
 1. Enter **Delhi** in **From** and **Mumbai** in **To**.
 2. Select tomorrow as the departure date.
 3. Click **Search flights** to see two sample departures and their fares in rupees.
+4. Click **Book Now** and enter a fictional name and email address.
+5. Click **Confirm demo booking** to see the trip summary, or **Cancel** to return to the results.
+
+The demo does not save bookings, send emails or reserve real tickets.
 
 The sample routes run in both directions between Delhi and Mumbai, Delhi and Kolkata, and Mumbai and Bengaluru. The schedule repeats daily and hides departures that have already passed according to your device clock.

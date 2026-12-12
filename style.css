@@ -87,3 +87,26 @@ button:hover {
     padding: 16px;
     margin-bottom: 10px;
 }
+
+#flights button, #cancel {
+    margin-top: 12px;
+}
+
+#cancel {
+    background: #eef5ff;
+    color: #173354;
+}
+
+#passengerForm h2 {
+    margin-top: 0;
+}
+
+#confirmation {
+    max-width: 440px;
+    margin: 16px auto;
+    padding: 20px;
+    background: white;
+    border-radius: 12px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}

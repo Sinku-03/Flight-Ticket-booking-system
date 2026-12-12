@@ -18,13 +18,30 @@ const flights = [
     { from: "Bengaluru", to: "Mumbai", airline: "Akasa Air", time: "19:20", fare: 3900 }
 ];
 
+const passengerForm = document.getElementById("passengerForm");
+const trip = document.getElementById("trip");
+const confirmation = document.getElementById("confirmation");
+let selectedFlight;
+
+function clearBooking() {
+    passengerForm.reset();
+    passengerForm.hidden = true;
+    selectedFlight = null;
+    confirmation.hidden = true;
+    confirmation.textContent = "";
+}
+
+document.getElementById("cancel").onclick = clearBooking;
+
 form.oninput = function () {
+    clearBooking();
     result.textContent = "";
     list.replaceChildren();
 };
 
 form.onsubmit = function (event) {
     event.preventDefault();
+    clearBooking();
     list.replaceChildren();
 
     const from = document.getElementById("from").value.trim().toLowerCase();
@@ -50,6 +67,31 @@ form.onsubmit = function (event) {
     for (const flight of matches) {
         const item = document.createElement("li");
         item.textContent = flight.airline + " · " + flight.time + " · ₹" + flight.fare.toLocaleString("en-IN");
+        const button = document.createElement("button");
+        button.textContent = "Book Now";
+        button.onclick = function () {
+            clearBooking();
+            selectedFlight = flight;
+            trip.textContent = flight.from + " to " + flight.to + " on " + date.value +
+                " | " + flight.airline + " at " + flight.time + " | ₹" + flight.fare.toLocaleString("en-IN");
+            passengerForm.hidden = false;
+            document.getElementById("passenger").focus();
+        };
+        item.append(button);
         list.append(item);
     }
+};
+
+passengerForm.onsubmit = function (event) {
+    event.preventDefault();
+    if (!selectedFlight) return;
+
+    const name = document.getElementById("passenger").value.trim();
+    const departed = new Date(date.value + "T" + selectedFlight.time) <= new Date();
+    clearBooking();
+    confirmation.hidden = false;
+    confirmation.textContent = departed
+        ? "This flight has departed. Please search again."
+        : "Demo booking confirmed for " + name + ". " + trip.textContent;
+    confirmation.scrollIntoView({ block: "nearest" });
 };

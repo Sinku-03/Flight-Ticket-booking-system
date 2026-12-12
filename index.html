@@ -34,6 +34,22 @@
         <option value="Kolkata">
     </datalist>
     <ul id="flights"></ul>
+    <form id="passengerForm" hidden>
+        <h2>Passenger details</h2>
+        <p id="trip"></p>
+        <p>Use fictional details for this demo.</p>
+        <p>
+            <label for="passenger">Full name</label>
+            <input id="passenger" required maxlength="80" pattern=".*\S.*">
+        </p>
+        <p>
+            <label for="email">Email</label>
+            <input type="email" id="email" required>
+        </p>
+        <button type="submit">Confirm demo booking</button>
+        <button type="button" id="cancel">Cancel</button>
+    </form>
+    <p id="confirmation" role="status" hidden></p>
     <script src="script.js"></script>
 </body>
 </html>
