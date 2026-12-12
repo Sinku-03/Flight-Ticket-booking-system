@@ -12,6 +12,7 @@
             <a class="brand" href="#search"><span aria-hidden="true">✈︎</span> Skyfall</a>
             <a href="#search">Flights</a>
             <a href="#history">My Bookings</a>
+            <button type="button" id="profileButton" hidden>My Profile</button>
             <a href="#dashboard" id="adminLink" hidden>Admin</a>
             <button id="account" type="button">Sign in / Register</button>
         </nav>
@@ -48,6 +49,33 @@
             <button type="button" id="switchAuth">Create an account</button>
             <button type="button" id="closeAuth">Cancel</button>
         </form>
+    </dialog>
+    <dialog id="profileDialog" aria-labelledby="profileTitle">
+        <div class="profileHeading">
+            <h2 id="profileTitle">My Profile</h2>
+            <button type="button" id="closeProfile">Close</button>
+        </div>
+        <form id="profileForm">
+            <p>Signed in as <strong id="profileEmail"></strong></p>
+            <p>All fields are optional. Use fictional details for this demo.</p>
+            <label>Full name<input id="fullName" maxlength="80" autocomplete="off"></label>
+            <label>Phone number<input id="phone" type="tel" pattern="[+]?[0-9]{7,15}" maxlength="16"
+                placeholder="7–15 digits, optional leading +" autocomplete="off"></label>
+            <label>Home city<input id="homeCity" maxlength="80" autocomplete="off"></label>
+            <button>Save profile</button>
+            <div id="profileMessage" role="status"></div>
+        </form>
+        <details id="passwordPanel">
+            <summary>Change password</summary>
+            <form id="passwordForm">
+                <label>Current password<input id="currentPassword" type="password" autocomplete="current-password" required maxlength="128"></label>
+                <label>New password (8–128 characters)<input id="newPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128"></label>
+                <label>Confirm new password<input id="repeatPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128"></label>
+                <p>Changing your password signs you out on other devices.</p>
+                <button>Update password</button>
+                <div id="passwordMessage" role="status"></div>
+            </form>
+        </details>
     </dialog>
     <form id="flightForm">
         <div class="tripType">

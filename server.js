@@ -10,6 +10,10 @@ db.exec(`
     CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY, email TEXT UNIQUE, salt TEXT, hash TEXT
     );
+    CREATE TABLE IF NOT EXISTS profiles (
+        owner INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL, phone TEXT NOT NULL, city TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS tickets (
         pnr TEXT PRIMARY KEY, owner INTEGER REFERENCES users(id),
         name TEXT, trip TEXT, flight TEXT, seats TEXT
@@ -92,6 +96,17 @@ const sessions = new Map();
 const token = () => crypto.randomBytes(32).toString("hex");
 const hash = (password, salt) => crypto.scryptSync(password, salt, 64);
 
+function checkPassword(value) {
+    check(typeof value === "string" && value.length >= 8 && value.length <= 128,
+        "Use a password with 8 to 128 characters.");
+}
+
+function startSession(user, res) {
+    const key = token();
+    sessions.set(key, { user, expires: Date.now() + 28800000 });
+    res.setHeader("Set-Cookie", "flightSession=" + key + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800");
+}
+
 function check(condition, message = "Invalid request.", status = 400) {
     if (!condition) throw Object.assign(new Error(message), { status });
 }
@@ -104,6 +119,8 @@ function state(user) {
     const occupied = db.prepare("SELECT flight,seats FROM reserved_seats").all();
     for (const row of occupied) row.seats = JSON.parse(row.seats);
     const result = { email: user.email, bookings, occupied, paused, flights };
+    result.profile = db.prepare("SELECT name,phone,city FROM profiles WHERE owner=?").get(user.id)
+        || { name: "", phone: "", city: "" };
     if (isAdmin(user.id)) {
         result.dashboard = {
             locked: flights.filter(hasTickets).map(f => f.id),
@@ -219,8 +236,7 @@ function api(route, data, req, res) {
     if (route === "/register" || route === "/login") {
         const email = String(data.email).trim().toLowerCase();
         check(email.length <= 150 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email), "Enter a valid email.");
-        check(typeof data.password === "string" && data.password.length >= 8 && data.password.length <= 128,
-            "Use a password with 8 to 128 characters.");
+        checkPassword(data.password);
         const find = db.prepare("SELECT * FROM users WHERE email=?");
         let row = find.get(email);
         if (route === "/register") {
@@ -234,15 +250,39 @@ function api(route, data, req, res) {
                 "Incorrect email or password.");
         }
         check(!suspended(row.id), "This account is suspended.", 403);
-        const key = token();
         const account = { id: row.id, email };
         sessions.delete(sid);
-        sessions.set(key, { user: account, expires: Date.now() + 28800000 });
-        res.setHeader("Set-Cookie", "flightSession=" + key + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800");
+        startSession(account, res);
         return state(account);
     }
 
     check(user && user.email === data.account, "Session changed. Sign in again.", 401);
+    if (route === "/profile") {
+        const { name, phone, city } = data;
+        check([name, phone, city].every(s => typeof s === "string" && s.length <= 80 && !/[\x00-\x1f]/.test(s)),
+            "Use up to 80 characters per field.");
+        check(!phone.trim() || /^\+?\d{7,15}$/.test(phone.trim()), "Use 7–15 digits with an optional leading +.");
+        db.prepare(`INSERT INTO profiles(owner,name,phone,city) VALUES(?,?,?,?)
+            ON CONFLICT(owner) DO UPDATE SET name=excluded.name,phone=excluded.phone,city=excluded.city`)
+            .run(user.id, name.trim(), phone.trim(), city.trim());
+        return state(user);
+    }
+    if (route === "/password") {
+        checkPassword(data.currentPassword);
+        checkPassword(data.newPassword);
+        const row = db.prepare("SELECT salt,hash FROM users WHERE id=?").get(user.id);
+        check(crypto.timingSafeEqual(hash(data.currentPassword, row.salt), Buffer.from(row.hash, "hex")),
+            "Current password is incorrect.");
+        check(data.currentPassword !== data.newPassword, "Choose a different password.");
+        const salt = token();
+        db.prepare("UPDATE users SET salt=?,hash=? WHERE id=?")
+            .run(salt, hash(data.newPassword, salt).toString("hex"), user.id);
+        for (const [key, active] of sessions) {
+            if (active.user.id === user.id) sessions.delete(key);
+        }
+        startSession(user, res);
+        return state(user);
+    }
     if (route.startsWith("/admin/")) return manage(user, route, data);
     if (route === "/logout") {
         sessions.delete(sid);

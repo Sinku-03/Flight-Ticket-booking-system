@@ -10,6 +10,12 @@ I'm rebuilding my BCA project using HTML, CSS and JavaScript. You can search sam
 4. Choose **Sign in / Register** and then **Create an account**. Use a fictional email and a unique demo password of at least eight characters. Registration signs you in.
 5. Choose **Log out** to end the session. Sign back in with the same email to see your bookings. Sessions expire after eight hours or when the server restarts.
 
+## My Profile
+
+After signing in, open **My Profile** to save or clear your optional name, phone number and home city. Use fictional details. Your sign-in email stays unchanged. The local SQLite database stores these fields, and changing them leaves previous tickets as booked.
+
+Under **Change password**, enter your current password and the new password twice. The new password must be different and contain 8–128 characters. Other sessions end after the update. This browser stays signed in.
+
 ## Try a search
 
 1. Enter **Delhi** in **From** and **Mumbai** in **To**.

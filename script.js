@@ -344,12 +344,14 @@ async function request(action, data = {}) {
     if (response.status === 401) location.reload();
     if (!response.ok) throw new Error(result.error);
     if (state.email !== result.email) {
+        if (profileDialog.open) profileDialog.close();
         if (checkout.open) checkout.close();
         clearBooking();
     }
     const scheduleChanged = state.paused.join() !== result.paused.join() ||
         JSON.stringify(flights) !== JSON.stringify(result.flights);
     state = result;
+    profileButton.hidden = !state.email;
     flights = result.flights;
     if (scheduleChanged) {
         const cities = new Set(flights.flatMap(f => [f.from, f.to]));
@@ -363,6 +365,73 @@ async function request(action, data = {}) {
     showDashboard();
     return result;
 }
+
+const profileButton = document.getElementById("profileButton");
+const profileDialog = document.getElementById("profileDialog");
+const profileForm = document.getElementById("profileForm");
+const passwordForm = document.getElementById("passwordForm");
+const profileMessage = document.getElementById("profileMessage");
+const passwordMessage = document.getElementById("passwordMessage");
+
+profileButton.onclick = function () {
+    if (!state.email) return;
+    document.getElementById("profileEmail").textContent = state.email;
+    document.getElementById("fullName").value = state.profile.name;
+    document.getElementById("phone").value = state.profile.phone;
+    document.getElementById("homeCity").value = state.profile.city;
+    document.getElementById("passwordPanel").open = false;
+    profileMessage.textContent = "";
+    passwordMessage.textContent = "";
+    profileDialog.showModal();
+};
+
+document.getElementById("closeProfile").onclick = () => profileDialog.close();
+profileDialog.onclose = function () {
+    profileForm.reset();
+    passwordForm.reset();
+    document.getElementById("profileEmail").textContent = "";
+};
+
+profileForm.onsubmit = async function (event) {
+    event.preventDefault();
+    const button = profileForm.querySelector("button");
+    button.disabled = true;
+    try {
+        await request("profile", {
+            name: document.getElementById("fullName").value,
+            phone: document.getElementById("phone").value,
+            city: document.getElementById("homeCity").value
+        });
+        profileMessage.textContent = "Profile saved.";
+    } catch (error) {
+        profileMessage.textContent = error.message;
+    } finally {
+        button.disabled = false;
+    }
+};
+
+passwordForm.onsubmit = async function (event) {
+    event.preventDefault();
+    const newPassword = document.getElementById("newPassword").value;
+    if (newPassword !== document.getElementById("repeatPassword").value) {
+        passwordMessage.textContent = "The new passwords do not match.";
+        return;
+    }
+    const button = passwordForm.querySelector("button");
+    button.disabled = true;
+    try {
+        await request("password", {
+            currentPassword: document.getElementById("currentPassword").value,
+            newPassword
+        });
+        passwordForm.reset();
+        passwordMessage.textContent = "Password updated. Other sessions have ended.";
+    } catch (error) {
+        passwordMessage.textContent = error.message;
+    } finally {
+        button.disabled = false;
+    }
+};
 
 function authMode(register) {
     registering = register;

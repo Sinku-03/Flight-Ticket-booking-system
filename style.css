@@ -436,6 +436,67 @@ nav {
     padding: 12px 0;
 }
 
+#profileButton {
+    width: auto;
+    padding: 0;
+    background: transparent;
+    color: white;
+    font-weight: 600;
+}
+
+#profileButton:hover {
+    text-decoration: underline;
+}
+
+#profileDialog {
+    width: min(92%, 460px);
+    padding: 24px;
+    border: none;
+    border-radius: 16px;
+    color: #173354;
+    overflow-wrap: anywhere;
+}
+
+.profileHeading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.profileHeading h2 {
+    margin: 0;
+}
+
+#closeProfile {
+    width: auto;
+    background: #eef5ff;
+    color: #173354;
+}
+
+#profileDialog form {
+    box-shadow: none;
+    padding: 16px 0 0;
+}
+
+#profileDialog input {
+    margin: 6px 0;
+    font-weight: normal;
+}
+
+#profileDialog [role="status"] {
+    margin-top: 12px;
+}
+
+#passwordPanel {
+    padding-top: 16px;
+    border-top: 1px solid #cad7e7;
+}
+
+#passwordPanel summary {
+    cursor: pointer;
+    font-weight: bold;
+}
+
 #account {
     width: auto;
     background: white;
@@ -498,7 +559,7 @@ nav {
     overflow-wrap: anywhere;
 }
 
-#editor::backdrop, #auth::backdrop, #checkout::backdrop {
+#profileDialog::backdrop, #editor::backdrop, #auth::backdrop, #checkout::backdrop {
     background: #102d5699;
 }
 
