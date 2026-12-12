@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
-const flights = require("./flights.js");
+const sampleFlights = require("./flights.js");
 
 const db = new DatabaseSync(require.main === module ? path.join(__dirname, "accounts.sqlite") : ":memory:");
 db.exec(`
@@ -20,6 +20,59 @@ db.exec(`
     CREATE TABLE IF NOT EXISTS suspended (owner INTEGER PRIMARY KEY REFERENCES users(id));
     CREATE TABLE IF NOT EXISTS paused (flight INTEGER PRIMARY KEY);
 `);
+
+// Keep the original array indexes as IDs so existing pauses still apply.
+if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='flights'").get()) {
+    db.exec(`BEGIN IMMEDIATE;
+        CREATE TABLE flights (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            origin TEXT NOT NULL COLLATE NOCASE, destination TEXT NOT NULL COLLATE NOCASE,
+            airline TEXT NOT NULL COLLATE NOCASE, time TEXT NOT NULL, arrival TEXT NOT NULL,
+            fare INTEGER NOT NULL, revision INTEGER NOT NULL DEFAULT 1,
+            UNIQUE(origin,destination,airline,time)
+        )`);
+    const seed = db.prepare("INSERT INTO flights(id,origin,destination,airline,time,arrival,fare) VALUES(?,?,?,?,?,?,?)");
+    sampleFlights.forEach((f,i) => seed.run(i,f.from,f.to,f.airline,f.time,f.arrival,f.fare));
+    db.exec("COMMIT");
+}
+
+const scheduleSQL = 'SELECT id,origin AS "from",destination AS "to",airline,time,arrival,fare,revision FROM flights';
+const findFlight = db.prepare(scheduleSQL + " WHERE id=?");
+function hasTickets(f) {
+    const prefix = [f.from, f.to, f.airline, f.time, ""].join("|");
+    return !!db.prepare("SELECT 1 FROM tickets WHERE instr(flight,?)=1 LIMIT 1").get(prefix);
+}
+
+function changeFlight(route, data) {
+    const existing = route !== "/admin/add";
+    const old = existing && Number.isInteger(data.id) && findFlight.get(data.id);
+    check(!existing || (old && old.revision === data.revision), "Schedule changed. Refresh and try again.");
+    const locked = old && hasTickets(old);
+    if (route === "/admin/delete") {
+        check(!locked, "This flight has bookings. Pause it instead.");
+        db.prepare("DELETE FROM paused WHERE flight=?").run(old.id);
+        db.prepare("DELETE FROM flights WHERE id=?").run(old.id);
+        return;
+    }
+    const { from, to, airline, time, arrival, fare } = data;
+    check([from,to,airline].every(s => typeof s === "string" && s === s.trim() &&
+        s.length > 0 && s.length <= 60 && !/[|\x00-\x1f]/.test(s)), "Enter valid city and airline names.");
+    check(from.toLowerCase() !== to.toLowerCase(), "Choose two different cities.");
+    check([time,arrival].every(t => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t))
+        && time !== arrival, "Enter distinct departure and arrival times.");
+    check(Number.isInteger(fare) && fare > 0 && fare <= 1000000, "Enter a whole fare from ₹1 to ₹10,00,000.");
+    check(!locked || ["from","to","airline","time","arrival"].every(k => data[k] === old[k]),
+        "Only the fare can change while this flight has bookings.");
+    check(!db.prepare("SELECT 1 FROM flights WHERE origin=? AND destination=? AND airline=? AND time=? AND id<>?")
+        .get(from,to,airline,time,existing ? old.id : -1), "This departure already exists.");
+    if (existing) {
+        db.prepare("UPDATE flights SET origin=?,destination=?,airline=?,time=?,arrival=?,fare=?,revision=revision+1 WHERE id=?")
+            .run(from,to,airline,time,arrival,fare,old.id);
+    } else {
+        db.prepare("INSERT INTO flights(origin,destination,airline,time,arrival,fare) VALUES(?,?,?,?,?,?)")
+            .run(from,to,airline,time,arrival,fare);
+    }
+}
 
 function isAdmin(id) {
     return !!db.prepare("SELECT 1 FROM admin WHERE owner=?").get(id);
@@ -39,13 +92,15 @@ function check(condition, message = "Invalid request.", status = 400) {
 
 function state(user) {
     const paused = db.prepare("SELECT flight FROM paused").all().map(row => row.flight);
-    if (!user) return { email: null, bookings: [], occupied: [], paused };
+    const flights = db.prepare(scheduleSQL + " ORDER BY id").all();
+    if (!user) return { email: null, bookings: [], occupied: [], paused, flights };
     const bookings = db.prepare("SELECT pnr,name,trip FROM tickets WHERE owner=? ORDER BY rowid DESC").all(user.id);
     const occupied = db.prepare("SELECT flight,seats FROM tickets").all();
     for (const row of occupied) row.seats = JSON.parse(row.seats);
-    const result = { email: user.email, bookings, occupied, paused };
+    const result = { email: user.email, bookings, occupied, paused, flights };
     if (isAdmin(user.id)) {
         result.dashboard = {
+            locked: flights.filter(hasTickets).map(f => f.id),
             users: db.prepare(`SELECT id,email,admin.owner IS NOT NULL AS privileged,
                 suspended.owner IS NOT NULL AS blocked FROM users
                 LEFT JOIN admin ON admin.owner=users.id
@@ -60,7 +115,16 @@ function state(user) {
 function manage(user, route, data) {
     check(isAdmin(user.id), "Admin access required.", 403);
     const { id, enabled } = data;
-    if (route === "/admin/cancel") {
+    if (["/admin/add","/admin/edit","/admin/delete"].includes(route)) {
+        db.exec("BEGIN IMMEDIATE");
+        try {
+            changeFlight(route, data);
+            db.exec("COMMIT");
+        } catch (error) {
+            db.exec("ROLLBACK");
+            throw error;
+        }
+    } else if (route === "/admin/cancel") {
         check(typeof data.pnr === "string" &&
             db.prepare("DELETE FROM tickets WHERE pnr=?").run(data.pnr).changes, "Booking unavailable.");
     } else {
@@ -75,7 +139,7 @@ function manage(user, route, data) {
                 }
             }
         } else {
-            check(route === "/admin/flight" && flights[id]);
+            check(route === "/admin/flight" && findFlight.get(id));
             db.prepare(enabled ? "DELETE FROM paused WHERE flight=?" :
                 "INSERT OR IGNORE INTO paused VALUES(?)").run(id);
         }
@@ -84,10 +148,11 @@ function manage(user, route, data) {
 }
 
 function reserve(user, data) {
-    const { index, date, passengers, seats, method } = data;
-    const f = flights[index];
-    check(Number.isInteger(index) && f && /^\d{4}-\d{2}-\d{2}$/.test(date));
-    check(!db.prepare("SELECT 1 FROM paused WHERE flight=?").get(index), "This departure is paused.");
+    const { id, date, passengers, seats, method } = data;
+    const f = Number.isInteger(id) && findFlight.get(id);
+    check(f && f.revision === data.revision, "The schedule or fare changed. Search again.");
+    check(/^\d{4}-\d{2}-\d{2}$/.test(date));
+    check(!db.prepare("SELECT 1 FROM paused WHERE flight=?").get(id), "This departure is paused.");
     check(Date.parse(date) > 0 && new Date(date).toISOString().startsWith(date));
     check(new Date(date + "T" + f.time) > new Date(), "Flight has departed.");
     check(["UPI", "Debit card", "Credit card"].includes(method));
@@ -100,7 +165,8 @@ function reserve(user, data) {
     const name = passengers.map((n,i) => n.trim() + " (Seat " + seats[i] + ")").join(", ");
     const total = (f.fare * seats.length).toLocaleString("en-IN");
     const trip = f.from + " to " + f.to + " on " + date + " | " + f.airline +
-        " at " + f.time + " | Total ₹" + total + " | Demo payment via " + method;
+        " " + f.time + " – " + f.arrival + (f.arrival < f.time ? " (+1 day)" : "") +
+        " | Total ₹" + total + " | Demo payment via " + method;
 
     db.exec("BEGIN IMMEDIATE");
     try {

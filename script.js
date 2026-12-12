@@ -1,6 +1,11 @@
 const form = document.getElementById("flightForm");
 const result = document.getElementById("result");
 const list = document.getElementById("flights");
+let flights = sampleFlights;
+
+function times(flight) {
+    return flight.time + " – " + flight.arrival + (flight.arrival < flight.time ? " (+1 day)" : "");
+}
 const date = document.getElementById("date");
 
 const today = new Date();
@@ -159,8 +164,8 @@ form.onsubmit = function (event) {
         return;
     }
 
-    searchResults = flights.filter(function (flight, index) {
-        return !state.paused.includes(index) && flight.from.toLowerCase() === from &&
+    searchResults = flights.filter(function (flight) {
+        return !state.paused.includes(flight.id) && flight.from.toLowerCase() === from &&
             flight.to.toLowerCase() === to &&
             new Date(date.value + "T" + flight.time) > new Date();
     });
@@ -210,7 +215,7 @@ function displayFlights() {
         const airline = document.createElement("strong");
         airline.textContent = flight.airline;
         const departure = document.createElement("span");
-        departure.textContent = "Departs " + flight.time;
+        departure.textContent = times(flight);
         const price = document.createElement("strong");
         price.textContent = "₹" + flight.fare.toLocaleString("en-IN") + " / person";
         item.append(airline, departure, price);
@@ -221,7 +226,7 @@ function displayFlights() {
             clearBooking();
             selectedFlight = flight;
             trip.textContent = flight.from + " to " + flight.to + " on " + date.value +
-                " | " + flight.airline + " at " + flight.time;
+                " | " + flight.airline + " " + times(flight);
             passengerForm.hidden = false;
             updatePassengers();
             count.focus();
@@ -286,11 +291,17 @@ async function request(action, data = {}) {
         if (checkout.open) checkout.close();
         clearBooking();
     }
-    const scheduleChanged = state.paused.join() !== result.paused.join();
+    const scheduleChanged = state.paused.join() !== result.paused.join() ||
+        JSON.stringify(flights) !== JSON.stringify(result.flights);
     state = result;
-    if (scheduleChanged && searchResults.length && !filters.hidden) {
-        if (checkout.open) checkout.close();
-        form.requestSubmit();
+    flights = result.flights;
+    if (scheduleChanged) {
+        const cities = new Set(flights.flatMap(f => [f.from, f.to]));
+        document.getElementById("cities").replaceChildren(...Array.from(cities, city => new Option(city, city)));
+        if (searchResults.length && !filters.hidden) {
+            if (checkout.open) checkout.close();
+            form.requestSubmit();
+        }
     }
     showBookings();
     showDashboard();
@@ -354,7 +365,8 @@ paymentForm.onsubmit = async function (event) {
     confirmBooking.disabled = true;
     try {
         const result = await request("book", {
-            index: flights.indexOf(selectedFlight),
+            id: selectedFlight.id,
+            revision: selectedFlight.revision,
             date: date.value,
             passengers: Array.from(names.querySelectorAll("input"), el => el.value.trim()),
             seats,
@@ -415,6 +427,49 @@ function showBookings() {
 window.addEventListener("afterprint", function () {
     document.querySelector("#bookings .printing")?.classList.remove("printing");
 });
+const editor = document.getElementById("editor");
+const editFlight = document.getElementById("editFlight");
+const editError = document.getElementById("editError");
+let editing = null;
+
+function openEditor(flight = null) {
+    editing = flight;
+    const locked = flight && state.dashboard.locked.includes(flight.id);
+    document.getElementById("editorTitle").textContent = flight ? "Edit flight" : "Add flight";
+    document.getElementById("editorNote").textContent = locked ?
+        "This flight has bookings. New fares apply to future purchases only." :
+        "Repeats daily. An earlier arrival time means the next day.";
+    editError.textContent = "";
+    for (const input of editFlight.querySelectorAll("input")) {
+        input.value = flight ? flight[input.name] : "";
+        input.readOnly = Boolean(locked && input.name !== "fare");
+    }
+    editor.showModal();
+}
+
+document.getElementById("addFlight").onclick = () => openEditor();
+document.getElementById("closeEditor").onclick = () => editor.close();
+editFlight.onsubmit = async function (event) {
+    event.preventDefault();
+    const data = {};
+    for (const [key, value] of new FormData(editFlight)) data[key] = value.trim();
+    data.fare = Number(data.fare);
+    if (editing) {
+        data.id = editing.id;
+        data.revision = editing.revision;
+    }
+    event.submitter.disabled = true;
+    try {
+        await request(editing ? "admin/edit" : "admin/add", data);
+        editor.close();
+        document.getElementById("adminStatus").textContent = "Flight saved.";
+    } catch (error) {
+        editError.textContent = error.message;
+    } finally {
+        event.submitter.disabled = false;
+    }
+};
+
 function showDashboard() {
     const dashboard = state.dashboard;
     document.getElementById("adminLink").hidden = !dashboard;
@@ -425,7 +480,10 @@ function showDashboard() {
     schedule.replaceChildren();
     users.replaceChildren();
     tickets.replaceChildren();
-    if (!dashboard) return;
+    if (!dashboard) {
+        if (editor.open) editor.close();
+        return;
+    }
 
     document.getElementById("totals").textContent =
         (flights.length - state.paused.length) + " active departures · " +
@@ -453,12 +511,35 @@ function showDashboard() {
             item.append(button);
         }
         list.append(item);
+        return item;
     }
 
-    flights.forEach((flight, id) => {
+    flights.forEach(flight => {
+        const { id, revision } = flight;
         const paused = state.paused.includes(id);
-        row(schedule, flight.from + " → " + flight.to + " · " + flight.airline + " · " + flight.time,
+        const text = flight.from + " → " + flight.to + " · " + flight.airline + " · " +
+            times(flight) + " · ₹" + flight.fare.toLocaleString("en-IN");
+        const item = row(schedule, text,
             paused ? "Resume" : "Pause", "flight", { id, enabled: paused });
+        const edit = document.createElement("button");
+        edit.textContent = dashboard.locked.includes(id) ? "Edit fare" : "Edit";
+        edit.onclick = () => openEditor(flight);
+        item.append(edit);
+        if (!dashboard.locked.includes(id)) {
+            const remove = document.createElement("button");
+            remove.textContent = "Delete";
+            remove.onclick = async () => {
+                if (!confirm("Delete this daily flight?\n" + text)) return;
+                const status = document.getElementById("adminStatus");
+                try {
+                    await request("admin/delete", { id, revision });
+                    status.textContent = "Flight deleted.";
+                } catch (error) {
+                    status.textContent = error.message;
+                }
+            };
+            item.append(remove);
+        }
     });
     for (const user of dashboard.users) {
         const label = user.email + (user.privileged ? " (Admin)" : user.blocked ? " (Suspended)" : "");

@@ -457,7 +457,39 @@ nav {
     color: #173354;
 }
 
-#auth, #checkout {
+#dashboard #schedule li {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+#schedule button:first-of-type {
+    margin-left: auto;
+}
+
+#schedule button:nth-of-type(3) {
+    background: #fff0f0;
+    color: #982222;
+}
+
+#editFlight input {
+    margin: 4px 0 6px;
+    font-weight: normal;
+}
+
+#editFlight input[readonly], #closeEditor {
+    background: #eef5ff;
+    color: #173354;
+}
+
+#closeEditor {
+    margin-top: 10px;
+}
+
+#editError {
+    color: #982222;
+}
+
+#editor, #auth, #checkout {
     width: min(92%, 450px);
     padding: 0;
     border: 0;
@@ -466,7 +498,7 @@ nav {
     overflow-wrap: anywhere;
 }
 
-#auth::backdrop, #checkout::backdrop {
+#editor::backdrop, #auth::backdrop, #checkout::backdrop {
     background: #102d5699;
 }
 

@@ -161,6 +161,7 @@
         <details open>
             <summary>Flight schedule</summary>
             <p>Pausing a daily departure stops new bookings for all dates. Existing tickets stay valid.</p>
+            <button id="addFlight" type="button">Add flight</button>
             <ul id="schedule"></ul>
         </details>
         <details>
@@ -173,6 +174,21 @@
             <ul id="tickets"></ul>
         </details>
     </section>
+    <dialog id="editor" aria-labelledby="editorTitle">
+        <form id="editFlight">
+            <h2 id="editorTitle">Add flight</h2>
+            <p id="editorNote"></p>
+            <label>Airline<input name="airline" required maxlength="60"></label>
+            <label>From<input name="from" list="cities" required maxlength="60"></label>
+            <label>To<input name="to" list="cities" required maxlength="60"></label>
+            <label>Departure<input name="time" type="time" required></label>
+            <label>Arrival<input name="arrival" type="time" required></label>
+            <label>Fare per passenger (₹)<input name="fare" type="number" required min="1" max="1000000"></label>
+            <p id="editError" role="alert"></p>
+            <button>Save flight</button>
+            <button type="button" id="closeEditor">Cancel</button>
+        </form>
+    </dialog>
     <script src="flights.js"></script>
     <script src="script.js"></script>
 </body>

@@ -41,7 +41,9 @@ node server.js admin 3
 
 The number is the existing account ID. Assigning a different ID replaces the previous admin. Refresh the page while signed in to the chosen account and select **Admin** in the navigation bar.
 
-- Pause or resume daily departures across all dates. Pausing keeps existing bookings.
+- Open **Flight schedule → Add flight**. Enter both cities, airline, departure and arrival times, and a whole-rupee fare per passenger. Earlier arrival times indicate next-day arrival.
+- **Edit** changes the daily schedule. For flights with bookings, **Edit fare** changes the price for future purchases only. Existing tickets retain their original totals.
+- **Delete** removes a departure with no bookings. **Pause** stops new bookings across all dates while keeping existing tickets. Use **Resume** to restore availability.
 - Suspend or reactivate regular accounts. Suspension ends their sessions and preserves their tickets.
 - Review all bookings and cancel a group reservation to release its seats.
 
@@ -49,4 +51,4 @@ The number is the existing account ID. Assigning a different ID replaces the pre
 
 The Node.js server stores account emails, salted password hashes and demo tickets in `accounts.sqlite`. Git ignores this database. Use fictional data only. Previous browser-only bookings remain in the original browser storage and are separate from account bookings.
 
-The sample routes run in both directions between Delhi and Mumbai, Delhi and Kolkata, and Mumbai and Bengaluru. This is a local learning project with no real airline reservations or payments.
+The server creates the SQLite flight schedule on first startup using the seven sample departures in `flights.js`. Later starts keep admin changes, including deletions. Opening the HTML file without Node.js only shows the original samples. This is a local learning project with no real airline reservations or payments.
