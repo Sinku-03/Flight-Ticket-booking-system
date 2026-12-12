@@ -7,16 +7,40 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <h1>Flight Ticket Booking System</h1>
+    <header id="search">
+        <nav aria-label="Main">
+            <a class="brand" href="#search"><span aria-hidden="true">✈︎</span> Skyfall</a>
+            <a href="#search">Flights</a>
+            <a href="#history">My Bookings</a>
+        </nav>
+        <div class="banner">
+            <div>
+                <small>ONE-WAY · DOMESTIC</small>
+                <h1>Where to next?</h1>
+                <p>Find a flight for up to six passengers.</p>
+            </div>
+            <svg viewBox="0 0 460 200" aria-hidden="true">
+                <circle cx="320" cy="100" r="84" fill="#ffd99c"/>
+                <path fill="none" stroke="white" stroke-dasharray="7 7" d="M5 125 Q120 165 230 83"/>
+                <g transform="translate(235 76) rotate(-19)">
+                    <path fill="#abd7fa" d="M65 2L20 -58H40L115 3Z"/>
+                    <path fill="white" d="M0 0L-14 -30H0L33 -6H144Q170 -6 182 7Q179 16 139 16H30Z"/>
+                    <path fill="#153660" d="M151 -3L163 -3 173 3H157Z"/>
+                    <path fill="#e1efff" d="M79 6L20 70H42L132 6Z"/>
+                    <path stroke="#336885" stroke-width="4" stroke-dasharray="4 6" d="M42 2H141"/>
+                </g>
+            </svg>
+        </div>
+    </header>
 
     <form id="flightForm">
         <p>
             <label for="from">From</label>
-            <input type="text" list="cities" id="from" required>
+            <input type="text" list="cities" id="from" placeholder="Delhi" required>
         </p>
         <p>
             <label for="to">To</label>
-            <input type="text" list="cities" id="to" required>
+            <input type="text" list="cities" id="to" placeholder="Mumbai" required>
         </p>
         <p>
             <label for="date">Departure date</label>
@@ -25,7 +49,7 @@
         <button type="submit">Search flights</button>
     </form>
 
-    <p id="result" aria-live="polite"></p>
+    <p id="result" aria-live="polite">Try Delhi to Mumbai for tomorrow to compare two demo flights.</p>
 
     <datalist id="cities">
         <option value="Delhi">

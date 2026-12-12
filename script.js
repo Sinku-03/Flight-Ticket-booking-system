@@ -170,7 +170,13 @@ form.onsubmit = function (event) {
     result.textContent = matches[0].from + " to " + matches[0].to + " · " + date.value + " (demo)";
     for (const flight of matches) {
         const item = document.createElement("li");
-        item.textContent = flight.airline + " · " + flight.time + " · ₹" + flight.fare.toLocaleString("en-IN");
+        const airline = document.createElement("strong");
+        airline.textContent = flight.airline;
+        const departure = document.createElement("span");
+        departure.textContent = "Departs " + flight.time;
+        const price = document.createElement("strong");
+        price.textContent = "₹" + flight.fare.toLocaleString("en-IN") + " / person";
+        item.append(airline, departure, price);
         const button = document.createElement("button");
         button.textContent = "Book Now";
         button.onclick = function () {
