@@ -37,19 +37,26 @@
     <form id="passengerForm" hidden>
         <h2>Passenger details</h2>
         <p id="trip"></p>
+        <label for="count">Passengers</label>
+        <select id="count">
+            <option>1</option>
+            <option>2</option>
+            <option>3</option>
+            <option>4</option>
+            <option>5</option>
+            <option>6</option>
+        </select>
+        <p id="fare" aria-live="polite"></p>
         <fieldset>
-            <legend>Choose a seat</legend>
+            <legend>Choose one seat per passenger</legend>
             <p>White = available · Blue = selected · Grey = booked</p>
             <div id="seatMap"></div>
             <div id="seatStatus" role="status"></div>
         </fieldset>
         <p>Use fictional details for this demo.</p>
+        <div id="names"></div>
         <p>
-            <label for="passenger">Full name</label>
-            <input id="passenger" required maxlength="80" pattern=".*\S.*">
-        </p>
-        <p>
-            <label for="email">Email</label>
+            <label for="email">Contact email</label>
             <input type="email" id="email" required>
         </p>
         <button id="confirmBooking" type="submit">Confirm demo booking</button>

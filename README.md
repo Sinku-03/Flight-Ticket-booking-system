@@ -1,6 +1,6 @@
 # Flight Ticket Booking System
 
-I'm rebuilding my BCA project using HTML, CSS and JavaScript. You can search sample flights, compare fares and try a single-passenger booking.
+I'm rebuilding my BCA project using HTML, CSS and JavaScript. You can search sample flights, compare fares and book for one to six passengers.
 
 ## How to run
 
@@ -11,8 +11,11 @@ Download and extract the repository ZIP or clone the repository. Open `index.htm
 1. Enter **Delhi** in **From** and **Mumbai** in **To**.
 2. Select tomorrow as the departure date.
 3. Click **Search flights** to see two sample departures and their fares in rupees.
-4. Click **Book Now**, select an available seat and enter a fictional name and email address.
-5. Click **Confirm demo booking** to see the trip summary, or **Cancel** to return to the results.
+4. Click **Book Now** and choose the passenger count to see the total fare.
+5. Select seats in passenger order. To change a seat, deselect it and choose another. Check the seat beside each passenger before confirming.
+6. Enter a fictional name for each passenger and one contact email. Click **Confirm demo booking**.
+
+The group shares one PNR and one printable ticket. Cancelling the booking releases every seat in the group.
 
 ## My Bookings
 

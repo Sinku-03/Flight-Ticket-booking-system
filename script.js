@@ -31,43 +31,103 @@ function flightKey() {
     return [from, to, airline, time, date.value].join("|");
 }
 
+const count = document.getElementById("count");
+const names = document.getElementById("names");
+const fare = document.getElementById("fare");
+let seats = [];
+
+function updatePassengers() {
+    const size = Number(count.value);
+    const oldNames = Array.from(names.querySelectorAll("input"), input => input.value);
+    names.replaceChildren();
+    seats.length = size;
+    const price = selectedFlight.fare;
+    fare.textContent = size + " × ₹" + price.toLocaleString("en-IN") +
+        " | Total ₹" + (size * price).toLocaleString("en-IN");
+
+    for (let i = 0; i < size; i++) {
+        const label = document.createElement("label");
+        const input = document.createElement("input");
+        input.value = oldNames[i] || "";
+        input.required = true;
+        input.maxLength = 80;
+        input.pattern = ".*\\S.*";
+        label.append(document.createElement("span"), input);
+        names.append(label);
+    }
+    showSeats();
+}
+
+count.onchange = updatePassengers;
+
+function occupiedSeats(bookings) {
+    return bookings.filter(b => b.flight === flightKey())
+        .flatMap(b => b.seats || [b.seat]);
+}
+
 function showSeats() {
     if (!selectedFlight) return;
-    const previous = passengerForm.elements.seat?.value;
     seatMap.replaceChildren();
     confirmBooking.disabled = true;
     let taken;
     try {
-        taken = readBookings().filter(b => b.flight === flightKey()).map(b => b.seat);
+        taken = occupiedSeats(readBookings());
     } catch {
         seatStatus.textContent = "Could not load seat availability.";
         return;
+    }
+
+    seats.forEach((seat, i) => {
+        if (taken.includes(seat)) seats[i] = null;
+    });
+
+    function updateLabels() {
+        names.querySelectorAll("span").forEach((label, i) => {
+            label.textContent = "Passenger " + (i + 1) + " · " +
+                (seats[i] ? "Seat " + seats[i] : "Choose seat");
+        });
+        const next = seats.findIndex(seat => !seat);
+        confirmBooking.disabled = next !== -1;
+        if (20 - taken.length < seats.length) {
+            seatStatus.textContent = "Too few seats. Reduce the group size or choose another flight.";
+        } else {
+            seatStatus.textContent = next === -1 ? "All seats selected." :
+                "Select a seat for passenger " + (next + 1) + ".";
+        }
     }
 
     for (let row = 1; row <= 5; row++) {
         for (const letter of "ABCD") {
             const seat = row + letter;
             const label = document.createElement("label");
-            const radio = document.createElement("input");
-            radio.type = "radio";
-            radio.name = "seat";
-            radio.value = seat;
-            radio.required = true;
-            radio.disabled = taken.includes(seat);
-            radio.checked = seat === previous && !radio.disabled;
-            radio.onchange = () => seatStatus.textContent = "Selected seat " + seat;
-            label.append(radio, seat);
+            const box = document.createElement("input");
+            box.type = "checkbox";
+            box.disabled = taken.includes(seat);
+            box.checked = seats.includes(seat);
+            box.onchange = function () {
+                const index = seats.findIndex(value => !value);
+                if (!box.checked) {
+                    seats[seats.indexOf(seat)] = null;
+                } else if (index !== -1) {
+                    seats[index] = seat;
+                } else {
+                    box.checked = false;
+                    seatStatus.textContent = "Deselect a seat first to change it.";
+                    return;
+                }
+                updateLabels();
+            };
+            label.append(box, seat);
             seatMap.append(label);
         }
     }
-    const full = taken.length >= 20;
-    confirmBooking.disabled = full;
-    seatStatus.textContent = full ? "Flight full. Choose another departure." :
-        previous && !taken.includes(previous) ? "Selected seat " + previous : "Select one seat.";
+    updateLabels();
 }
 
 function clearBooking() {
     passengerForm.reset();
+    names.replaceChildren();
+    seats = [];
     seatMap.replaceChildren();
     passengerForm.hidden = true;
     selectedFlight = null;
@@ -117,10 +177,10 @@ form.onsubmit = function (event) {
             clearBooking();
             selectedFlight = flight;
             trip.textContent = flight.from + " to " + flight.to + " on " + date.value +
-                " | " + flight.airline + " at " + flight.time + " | ₹" + flight.fare.toLocaleString("en-IN");
+                " | " + flight.airline + " at " + flight.time;
             passengerForm.hidden = false;
-            showSeats();
-            seatMap.querySelector("input:enabled")?.focus();
+            updatePassengers();
+            count.focus();
         };
         item.append(button);
         list.append(item);
@@ -131,15 +191,15 @@ passengerForm.onsubmit = function (event) {
     event.preventDefault();
     if (!selectedFlight) return;
 
-    const name = document.getElementById("passenger").value.trim();
+    const passengers = Array.from(names.querySelectorAll("input"), input => input.value.trim());
+    if (seats.filter(Boolean).length !== passengers.length || passengers.includes("")) return;
+    const name = passengers.map((person, i) => person + " (Seat " + seats[i] + ")").join(", ");
     const departed = new Date(date.value + "T" + selectedFlight.time) <= new Date();
-    const seat = passengerForm.elements.seat?.value;
-    if (!seat) return;
-    const summary = trip.textContent + " | Seat " + seat;
-    const pnr = departed ? null : saveBooking(name, summary, seat);
+    const summary = trip.textContent + " | " + fare.textContent;
+    const pnr = departed ? null : saveBooking(name, summary, seats);
     if (!departed && !pnr) {
         confirmation.hidden = false;
-        confirmation.textContent = "Could not save this booking. Check browser storage and try again.";
+        confirmation.textContent = "Could not save. Check seat availability and browser storage, then try again.";
         return;
     }
     clearBooking();
@@ -178,17 +238,18 @@ function readBookings() {
     return bookings;
 }
 
-function saveBooking(name, trip, seat) {
+function saveBooking(name, trip, seats) {
     let pnr;
     try {
         const bookings = readBookings();
         const flight = flightKey();
-        if (bookings.some(b => b.flight === flight && b.seat === seat)) {
+        const taken = occupiedSeats(bookings);
+        if (seats.some(seat => taken.includes(seat))) {
             showSeats();
             return false;
         }
         pnr = newPNR(bookings);
-        bookings.unshift({ id: crypto.randomUUID(), pnr, name, trip, flight, seat });
+        bookings.unshift({ id: crypto.randomUUID(), pnr, name, trip, flight, seats });
         localStorage.setItem(storageKey, JSON.stringify(bookings));
     } catch {
         return false;
