@@ -1,10 +1,51 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { Readable } = require("node:stream");
-const server = require("./server.js");
+function loadServer(origin) {
+    const original = process.env;
+    try {
+        process.env = { ...original, PUBLIC_ORIGIN: origin, PORT: "3000", DATA_DIR: "test-data" };
+        delete require.cache[require.resolve("./server.js")];
+        return require("./server.js");
+    } finally {
+        process.env = original;
+    }
+}
+const server = loadServer("");
 
 // Exercise the HTTP handler without opening a port. Importing server.js uses in-memory SQLite.
 server.address = () => ({ port: 3000 });
+
+test("Health check and hosted HTTPS configuration", async () => {
+    const origin = "https://skyfall.example.org";
+    assert.throws(() => loadServer("http://skyfall.example.org"), /HTTPS/);
+    const hosted = loadServer(origin);
+    hosted.address = () => ({ port: 3000 });
+    async function send(url, host, source) {
+        const req = Readable.from([Buffer.from(JSON.stringify({
+            email: "hosted@example.org", password: "fictional123"
+        }))]);
+        req.method = url === "/register" ? "POST" : "GET";
+        req.url = url;
+        req.headers = { host, origin: source, "content-type": "application/json" };
+        const res = {
+            statusCode: 200,
+            setHeader(key, value) { this[key] = value; },
+            end(body) { this.body = body.toString(); }
+        };
+        await hosted.listeners("request")[0](req, res);
+        return res;
+    }
+    const host = new URL(origin).host;
+    assert.deepEqual(JSON.parse((await send("/health", "internal")).body), { status: "ok" });
+    assert.equal((await send("/", "wrong.example.org")).statusCode, 403);
+    assert.match((await send("/", host)).body, /Skyfall/);
+    assert.equal((await send("/accounts.sqlite", host)).statusCode, 404);
+    assert.equal((await send("/register", host, "https://other.example.org")).statusCode, 403);
+    const account = await send("/register", host, origin);
+    assert.equal(account.statusCode, 200);
+    assert.match(account["Set-Cookie"], /; Secure;/);
+});
 const cookies = new Map();
 async function post(account, path, data = {}, status = 200, headers = {}) {
     const body = typeof data === "string" ? data : JSON.stringify({ account, ...data });

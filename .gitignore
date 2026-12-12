@@ -1,4 +1,7 @@
 *.sqlite
 *.sqlite-*
+.env
+.env.*
+node_modules/
 
 /node.exe

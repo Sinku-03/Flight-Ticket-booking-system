@@ -8,8 +8,8 @@ function times(flight) {
 }
 const date = document.getElementById("date");
 
-const today = new Date();
-today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+// The domestic timetable uses Indian Standard Time on every device.
+const today = new Date(Date.now() + 330 * 60_000);
 date.min = today.toISOString().slice(0, 10);
 
 const passengerForm = document.getElementById("passengerForm");
@@ -197,16 +197,16 @@ form.onsubmit = function (event) {
     searchResults = flights.filter(function (flight) {
         return !state.paused.includes(flight.id) && flight.from.toLowerCase() === from &&
             flight.to.toLowerCase() === to &&
-            new Date(date.value + "T" + flight.time) > new Date();
+            new Date(date.value + "T" + flight.time + "+05:30") > new Date();
     });
 
     if (roundTrip.checked) {
         const returns = flights.filter(f => !state.paused.includes(f.id) &&
             f.from.toLowerCase() === to && f.to.toLowerCase() === from);
         searchResults = searchResults.flatMap(out => {
-            const landing = new Date(date.value + "T" + out.arrival);
-            if (out.arrival < out.time) landing.setDate(landing.getDate() + 1);
-            return returns.filter(back => new Date(returnDate.value + "T" + back.time) > landing)
+            const landing = new Date(date.value + "T" + out.arrival + "+05:30");
+            if (out.arrival < out.time) landing.setUTCDate(landing.getUTCDate() + 1);
+            return returns.filter(back => new Date(returnDate.value + "T" + back.time + "+05:30") > landing)
                 .map(inbound => ({ ...out, inbound, fare: out.fare + inbound.fare }));
         });
     }
@@ -336,10 +336,10 @@ async function request(action, data = {}) {
             body: JSON.stringify({ account: state.email, ...data })
         });
     } catch {
-        throw new Error("Start the local server and open http://127.0.0.1:3000.");
+        throw new Error("Could not reach the booking server. Check your connection and try again.");
     }
     if (!response.headers.get("content-type")?.includes("application/json")) {
-        throw new Error("Open http://127.0.0.1:3000 using the Node.js server.");
+        throw new Error("The booking API is unavailable. Check that the Node.js server is running.");
     }
     let result;
     try {

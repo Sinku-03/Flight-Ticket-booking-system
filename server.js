@@ -5,7 +5,20 @@ const crypto = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
 const { sampleFlights, cabins } = require("./flights.js");
 
-const db = new DatabaseSync(require.main === module ? path.join(__dirname, "accounts.sqlite") : ":memory:");
+const port = Number(process.env.PORT || 3000);
+const bindHost = process.env.BIND_HOST || "127.0.0.1";
+const publicURL = process.env.PUBLIC_ORIGIN ? new URL(process.env.PUBLIC_ORIGIN) : null;
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid PORT");
+if (publicURL && (publicURL.protocol !== "https:" || publicURL.href !== publicURL.origin + "/")) {
+    throw new Error("PUBLIC_ORIGIN must be an HTTPS origin without a path.");
+}
+const dataDir = process.env.DATA_DIR || __dirname;
+if (publicURL && (!process.env.DATA_DIR || path.resolve(dataDir) === __dirname)) {
+    throw new Error("Hosted mode requires a separate DATA_DIR for demo accounts.");
+}
+if (require.main === module) fs.mkdirSync(dataDir, { recursive: true });
+const db = new DatabaseSync(require.main === module ? path.join(dataDir, "accounts.sqlite") : ":memory:");
+const cookieFlags = "; HttpOnly; SameSite=Strict; Path=/" + (publicURL ? "; Secure" : "");
 db.exec(`
     CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY, email TEXT UNIQUE, salt TEXT, hash TEXT
@@ -132,7 +145,7 @@ function checkPassword(value) {
 function startSession(user, res) {
     const key = token();
     sessions.set(key, { user, expires: Date.now() + 28800000 });
-    res.setHeader("Set-Cookie", "flightSession=" + key + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800");
+    res.setHeader("Set-Cookie", "flightSession=" + key + cookieFlags + "; Max-Age=28800");
 }
 
 function check(condition, message = "Invalid request.", status = 400) {
@@ -241,7 +254,7 @@ function validateLeg(data, passengers, cabin) {
         Number.isFinite(Date.parse(date)) && new Date(date).toISOString().startsWith(date),
         "Select a valid travel date.");
     check(!db.prepare("SELECT 1 FROM paused WHERE flight=?").get(id), "This departure is paused.");
-    check(new Date(date + "T" + f.time) > new Date(), "Flight has departed.");
+    check(new Date(date + "T" + f.time + "+05:30") > new Date(), "Flight has departed.");
     check(Array.isArray(seats) && seats.length === passengers.length && new Set(seats).size === seats.length,
         "Choose a different seat for each passenger.");
     check(seats.every(s => cabin.seats.includes(s)), "Choose seats in the selected cabin.");
@@ -250,8 +263,8 @@ function validateLeg(data, passengers, cabin) {
     const taken = db.prepare("SELECT seats FROM reserved_seats WHERE flight=?").all(flight)
         .flatMap(row => JSON.parse(row.seats));
     check(!seats.some(s => taken.includes(s)), "Seat already booked. Choose another seat.", 409);
-    const arrival = new Date(date + "T" + f.arrival);
-    if (f.arrival < f.time) arrival.setDate(arrival.getDate() + 1);
+    const arrival = new Date(date + "T" + f.arrival + "+05:30");
+    if (f.arrival < f.time) arrival.setUTCDate(arrival.getUTCDate() + 1);
     const summary = f.from + " to " + f.to + " on " + date + " | " + f.airline +
         " " + f.time + " - " + f.arrival + (f.arrival < f.time ? " (+1 day)" : "");
     return { f, flight, arrival, summary, seats };
@@ -273,7 +286,7 @@ function reserve(user, data) {
         if (back) {
             check(back.f.from.toLowerCase() === out.f.to.toLowerCase() &&
                 back.f.to.toLowerCase() === out.f.from.toLowerCase(), "Invalid return route.");
-            check(new Date(inbound.date + "T" + back.f.time) > out.arrival,
+            check(new Date(inbound.date + "T" + back.f.time + "+05:30") > out.arrival,
                 "Return flight must depart after arrival.");
         }
         const name = passengers.map((n,i) => n.trim() + (back ?
@@ -353,7 +366,7 @@ function api(route, data, req, res) {
     if (route.startsWith("/admin/")) return manage(user, route, data);
     if (route === "/logout") {
         sessions.delete(sid);
-        res.setHeader("Set-Cookie", "flightSession=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");
+        res.setHeader("Set-Cookie", "flightSession=" + cookieFlags + "; Max-Age=0");
         return state(null);
     }
     if (route === "/book") {
@@ -377,7 +390,12 @@ const server = http.createServer(async (req,res) => {
     try {
         const host = req.headers.host;
         const port = server.address().port;
-        check(host === "127.0.0.1:" + port || host === "localhost:" + port);
+        if (req.method === "GET" && req.url === "/health") {
+            db.prepare("SELECT 1 FROM users LIMIT 1").get();
+            return res.end(JSON.stringify({ status: "ok" }));
+        }
+        check(publicURL ? host === publicURL.host :
+            host === "127.0.0.1:" + port || host === "localhost:" + port, "Invalid host.", 403);
         if (req.method === "GET" && files.has(req.url)) {
             const file = files.get(req.url);
             const type = file.endsWith(".js") ? "javascript" : path.extname(file).slice(1);
@@ -386,7 +404,8 @@ const server = http.createServer(async (req,res) => {
         }
         check(req.method === "POST", "Page not found.", 404);
         check(req.headers["content-type"]?.split(";")[0].trim() === "application/json", "Expected JSON.", 415);
-        check(!req.headers.origin || req.headers.origin === "http://" + host, "Origin not allowed.", 403);
+        const expectedOrigin = publicURL ? publicURL.origin : "http://" + host;
+        check(req.headers.origin === expectedOrigin || (!publicURL && !req.headers.origin), "Origin not allowed.", 403);
         check(!req.headers["content-length"] || Number(req.headers["content-length"]) <= 8192,
             "Request too large.", 413);
         req.setEncoding("utf8");
@@ -419,6 +438,7 @@ if (require.main === module && process.argv[2] === "admin") {
         console.log("Admin account ID", id);
     }
 } else if (require.main === module) {
-    server.listen(3000, "127.0.0.1", () => console.log("Open http://127.0.0.1:3000 and keep this window open."));
+    server.listen(port, bindHost, () => console.log("Skyfall running at " +
+        (publicURL?.origin || "http://127.0.0.1:" + port)));
 }
 module.exports = server;
