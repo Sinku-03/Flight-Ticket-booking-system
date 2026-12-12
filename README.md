@@ -76,6 +76,18 @@ The admin dashboard counts saved bookings, passengers and round trips. Simulated
 
 Rank the top five routes by seats booked or bookings. A round trip counts once in each direction on the route chart and once overall. The other charts show passengers by cabin and bookings by trip type. Refresh the dashboard to see bookings made in another browser.
 
+## Run the tests
+
+From the project directory, run `node server.test.js` with Node.js 24. The tests use in-memory SQLite and call the HTTP handler directly. You can leave the website running. Your saved accounts and tickets are separate from the test data.
+
+The suite checks request validation, account permissions, invalid bookings, round-trip seat conflicts and cancellation, password changes and temporary limits on failed password checks. It does not launch a browser.
+
+## Local security settings
+
+After five failed checks for the same email in one minute, sign-in pauses until that minute ends. Current-password checks for profile changes use a separate limit. These counters and the eight-hour sessions are held in memory and reset when the server restarts.
+
+The server accepts JSON requests up to 8 KiB. This project is intended for local use with fictional data.
+
 ## Local data
 
 The Node.js server stores account emails, salted password hashes and demo tickets in `accounts.sqlite`. Git ignores this database. Use fictional data only. Previous browser-only bookings remain in the original browser storage and are separate from account bookings.

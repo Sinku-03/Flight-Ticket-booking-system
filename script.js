@@ -64,6 +64,7 @@ function updatePassengers() {
         input.required = true;
         input.maxLength = 80;
         input.pattern = ".*\\S.*";
+        input.title = "Enter a passenger name, not just spaces.";
         label.append(document.createElement("span"), input);
         names.append(label);
     }
@@ -340,8 +341,17 @@ async function request(action, data = {}) {
     if (!response.headers.get("content-type")?.includes("application/json")) {
         throw new Error("Open http://127.0.0.1:3000 using the Node.js server.");
     }
-    const result = await response.json();
-    if (response.status === 401) location.reload();
+    let result;
+    try {
+        result = await response.json();
+    } catch {
+        throw new Error("Could not read the server response. Refresh the page and try again.");
+    }
+    if (response.status === 401) {
+        sessionStorage.setItem("sessionNotice", "Your session changed. Please sign in again.");
+        location.reload();
+        throw new Error("Please sign in again.");
+    }
     if (!response.ok) throw new Error(result.error);
     if (state.email !== result.email) {
         if (profileDialog.open) profileDialog.close();
@@ -742,6 +752,15 @@ function showDashboard() {
 async function refresh() {
     try {
         await request("state");
+        const notice = sessionStorage.getItem("sessionNotice");
+        if (notice) {
+            sessionStorage.removeItem("sessionNotice");
+            bookingStatus.textContent = notice;
+            if (!state.email) {
+                openAuth(null);
+                authError.textContent = notice;
+            }
+        }
     } catch (error) {
         bookingStatus.textContent = error.message;
         showSeats();

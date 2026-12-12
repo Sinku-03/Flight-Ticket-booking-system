@@ -97,6 +97,30 @@ function suspended(id) {
 }
 
 const sessions = new Map();
+const failures = new Map();
+const minute = 60_000;
+setInterval(() => {
+    const now = Date.now();
+    for (const store of [sessions, failures]) {
+        for (const [key, entry] of store) {
+            if (entry.expires <= now) store.delete(key);
+        }
+    }
+}, minute).unref();
+
+function verifyPassword(row, password, key, message) {
+    const now = Date.now();
+    let attempts = failures.get(key);
+    if (!attempts || attempts.expires <= now) attempts = { count: 0, expires: now + minute };
+    check(attempts.count < 5, "Too many unsuccessful attempts. Try again in one minute.", 429);
+    const candidate = hash(password, row?.salt || "unregistered");
+    if (!row || !crypto.timingSafeEqual(candidate, Buffer.from(row.hash, "hex"))) {
+        attempts.count++;
+        failures.set(key, attempts);
+        check(false, message);
+    }
+    failures.delete(key);
+}
 const token = () => crypto.randomBytes(32).toString("hex");
 const hash = (password, salt) => crypto.scryptSync(password, salt, 64);
 
@@ -213,17 +237,19 @@ function validateLeg(data, passengers, cabin) {
     const { id, date, seats } = data;
     const f = Number.isInteger(id) && findFlight.get(id);
     check(f && f.revision === data.revision, "The schedule or fare changed. Search again.");
-    check(/^\d{4}-\d{2}-\d{2}$/.test(date));
+    check(typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+        Number.isFinite(Date.parse(date)) && new Date(date).toISOString().startsWith(date),
+        "Select a valid travel date.");
     check(!db.prepare("SELECT 1 FROM paused WHERE flight=?").get(id), "This departure is paused.");
-    check(Date.parse(date) > 0 && new Date(date).toISOString().startsWith(date));
     check(new Date(date + "T" + f.time) > new Date(), "Flight has departed.");
-    check(Array.isArray(seats) && seats.length === passengers.length && new Set(seats).size === seats.length);
+    check(Array.isArray(seats) && seats.length === passengers.length && new Set(seats).size === seats.length,
+        "Choose a different seat for each passenger.");
     check(seats.every(s => cabin.seats.includes(s)), "Choose seats in the selected cabin.");
 
     const flight = [f.from, f.to, f.airline, f.time, date].join("|");
     const taken = db.prepare("SELECT seats FROM reserved_seats WHERE flight=?").all(flight)
         .flatMap(row => JSON.parse(row.seats));
-    check(!seats.some(s => taken.includes(s)), "Seat already booked. Choose another seat.");
+    check(!seats.some(s => taken.includes(s)), "Seat already booked. Choose another seat.", 409);
     const arrival = new Date(date + "T" + f.arrival);
     if (f.arrival < f.time) arrival.setDate(arrival.getDate() + 1);
     const summary = f.from + " to " + f.to + " on " + date + " | " + f.airline +
@@ -235,8 +261,11 @@ function reserve(user, data) {
     const { passengers, method, inbound, cabin = "Economy" } = data;
     check(typeof cabin === "string" && Object.hasOwn(cabins, cabin), "Invalid cabin.");
     check(["UPI", "Debit card", "Credit card"].includes(method));
-    check(Array.isArray(passengers) && passengers.length >= 1 && passengers.length <= 6);
-    check(passengers.every(n => typeof n === "string" && n.trim() && n.length <= 80));
+    check(inbound == null || (typeof inbound === "object" && !Array.isArray(inbound)), "Invalid return flight.");
+    check(Array.isArray(passengers) && passengers.length >= 1 && passengers.length <= 6,
+        "Choose between one and six passengers.");
+    check(passengers.every(n => typeof n === "string" && n.trim() && n.length <= 80 && !/[\x00-\x1f]/.test(n)),
+        "Enter a name of up to 80 characters for each passenger.");
     db.exec("BEGIN IMMEDIATE");
     try {
         const out = validateLeg(data, passengers, cabins[cabin]);
@@ -274,8 +303,8 @@ function api(route, data, req, res) {
     if (route === "/state") return state(user);
 
     if (route === "/register" || route === "/login") {
-        const email = String(data.email).trim().toLowerCase();
-        check(email.length <= 150 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email), "Enter a valid email.");
+        const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
+        check(email.length <= 150 && !/[\x00-\x1f]/.test(email) && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email), "Enter a valid email.");
         checkPassword(data.password);
         const find = db.prepare("SELECT * FROM users WHERE email=?");
         let row = find.get(email);
@@ -286,8 +315,7 @@ function api(route, data, req, res) {
                 .run(email, salt, hash(data.password, salt).toString("hex"));
             row = find.get(email);
         } else {
-            check(row && crypto.timingSafeEqual(hash(data.password, row.salt), Buffer.from(row.hash, "hex")),
-                "Incorrect email or password.");
+            verifyPassword(row, data.password, "login:" + email, "Incorrect email or password.");
         }
         check(!suspended(row.id), "This account is suspended.", 403);
         const account = { id: row.id, email };
@@ -311,8 +339,7 @@ function api(route, data, req, res) {
         checkPassword(data.currentPassword);
         checkPassword(data.newPassword);
         const row = db.prepare("SELECT salt,hash FROM users WHERE id=?").get(user.id);
-        check(crypto.timingSafeEqual(hash(data.currentPassword, row.salt), Buffer.from(row.hash, "hex")),
-            "Current password is incorrect.");
+        verifyPassword(row, data.currentPassword, "change:" + user.id, "Current password is incorrect.");
         check(data.currentPassword !== data.newPassword, "Choose a different password.");
         const salt = token();
         db.prepare("UPDATE users SET salt=?,hash=? WHERE id=?")
@@ -343,6 +370,9 @@ const files = new Map([["/", "index.html"], ["/index.html", "index.html"],
     ["/script.js", "script.js"], ["/flights.js", "flights.js"], ["/style.css", "style.css"]]);
 const server = http.createServer(async (req,res) => {
     res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     res.setHeader("Content-Type", "application/json");
     try {
         const host = req.headers.host;
@@ -354,18 +384,29 @@ const server = http.createServer(async (req,res) => {
             res.setHeader("Content-Type", "text/" + type + "; charset=utf-8");
             return res.end(fs.readFileSync(path.join(__dirname, file)));
         }
-        check(req.method === "POST" && req.headers["content-type"] === "application/json");
-        check(!req.headers.origin || req.headers.origin === "http://" + host);
+        check(req.method === "POST", "Page not found.", 404);
+        check(req.headers["content-type"]?.split(";")[0].trim() === "application/json", "Expected JSON.", 415);
+        check(!req.headers.origin || req.headers.origin === "http://" + host, "Origin not allowed.", 403);
+        check(!req.headers["content-length"] || Number(req.headers["content-length"]) <= 8192,
+            "Request too large.", 413);
         req.setEncoding("utf8");
         let body = "";
         for await (const chunk of req) {
             body += chunk;
-            check(body.length <= 8192);
+            check(Buffer.byteLength(body) <= 8192, "Request too large.", 413);
         }
-        res.end(JSON.stringify(api(req.url, JSON.parse(body), req, res)));
+        let data;
+        try {
+            data = JSON.parse(body);
+        } catch {
+            check(false, "Invalid JSON.");
+        }
+        check(data && typeof data === "object" && !Array.isArray(data), "Expected a JSON object.");
+        res.end(JSON.stringify(api(req.url, data, req, res)));
     } catch (error) {
-        res.statusCode = error.status || 400;
-        res.end(JSON.stringify({ error: error.status ? error.message : "Request failed." }));
+        res.statusCode = error.status || 500;
+        if (error.status === 429) res.setHeader("Retry-After", "60");
+        res.end(JSON.stringify({ error: error.status ? error.message : "Server error. Please try again." }));
     }
 });
 if (require.main === module && process.argv[2] === "admin") {
