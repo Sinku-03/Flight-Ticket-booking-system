@@ -22,9 +22,53 @@ const passengerForm = document.getElementById("passengerForm");
 const trip = document.getElementById("trip");
 const confirmation = document.getElementById("confirmation");
 let selectedFlight;
+const seatMap = document.getElementById("seatMap");
+const seatStatus = document.getElementById("seatStatus");
+const confirmBooking = document.getElementById("confirmBooking");
+
+function flightKey() {
+    const { from, to, airline, time } = selectedFlight;
+    return [from, to, airline, time, date.value].join("|");
+}
+
+function showSeats() {
+    if (!selectedFlight) return;
+    const previous = passengerForm.elements.seat?.value;
+    seatMap.replaceChildren();
+    confirmBooking.disabled = true;
+    let taken;
+    try {
+        taken = readBookings().filter(b => b.flight === flightKey()).map(b => b.seat);
+    } catch {
+        seatStatus.textContent = "Could not load seat availability.";
+        return;
+    }
+
+    for (let row = 1; row <= 5; row++) {
+        for (const letter of "ABCD") {
+            const seat = row + letter;
+            const label = document.createElement("label");
+            const radio = document.createElement("input");
+            radio.type = "radio";
+            radio.name = "seat";
+            radio.value = seat;
+            radio.required = true;
+            radio.disabled = taken.includes(seat);
+            radio.checked = seat === previous && !radio.disabled;
+            radio.onchange = () => seatStatus.textContent = "Selected seat " + seat;
+            label.append(radio, seat);
+            seatMap.append(label);
+        }
+    }
+    const full = taken.length >= 20;
+    confirmBooking.disabled = full;
+    seatStatus.textContent = full ? "Flight full. Choose another departure." :
+        previous && !taken.includes(previous) ? "Selected seat " + previous : "Select one seat.";
+}
 
 function clearBooking() {
     passengerForm.reset();
+    seatMap.replaceChildren();
     passengerForm.hidden = true;
     selectedFlight = null;
     confirmation.hidden = true;
@@ -75,7 +119,8 @@ form.onsubmit = function (event) {
             trip.textContent = flight.from + " to " + flight.to + " on " + date.value +
                 " | " + flight.airline + " at " + flight.time + " | ₹" + flight.fare.toLocaleString("en-IN");
             passengerForm.hidden = false;
-            document.getElementById("passenger").focus();
+            showSeats();
+            seatMap.querySelector("input:enabled")?.focus();
         };
         item.append(button);
         list.append(item);
@@ -88,7 +133,10 @@ passengerForm.onsubmit = function (event) {
 
     const name = document.getElementById("passenger").value.trim();
     const departed = new Date(date.value + "T" + selectedFlight.time) <= new Date();
-    if (!departed && !saveBooking(name, trip.textContent)) {
+    const seat = passengerForm.elements.seat?.value;
+    if (!seat) return;
+    const summary = trip.textContent + " | Seat " + seat;
+    if (!departed && !saveBooking(name, summary, seat)) {
         confirmation.hidden = false;
         confirmation.textContent = "Could not save this booking. Check browser storage and try again.";
         return;
@@ -97,7 +145,7 @@ passengerForm.onsubmit = function (event) {
     confirmation.hidden = false;
     confirmation.textContent = departed
         ? "This flight has departed. Please search again."
-        : "Demo booking confirmed for " + name + ". " + trip.textContent;
+        : "Demo booking confirmed for " + name + ". " + summary;
     confirmation.scrollIntoView({ block: "nearest" });
 };
 
@@ -114,10 +162,15 @@ function readBookings() {
     return bookings;
 }
 
-function saveBooking(name, trip) {
+function saveBooking(name, trip, seat) {
     try {
         const bookings = readBookings();
-        bookings.unshift({ id: crypto.randomUUID(), name, trip });
+        const flight = flightKey();
+        if (bookings.some(b => b.flight === flight && b.seat === seat)) {
+            showSeats();
+            return false;
+        }
+        bookings.unshift({ id: crypto.randomUUID(), name, trip, flight, seat });
         localStorage.setItem(storageKey, JSON.stringify(bookings));
     } catch {
         return false;
@@ -140,6 +193,7 @@ function cancelBooking(booking) {
 }
 
 function showBookings() {
+    showSeats();
     bookingsList.replaceChildren();
     let bookings;
     try {

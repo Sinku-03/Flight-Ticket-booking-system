@@ -11,12 +11,12 @@ Download and extract the repository ZIP or clone the repository. Open `index.htm
 1. Enter **Delhi** in **From** and **Mumbai** in **To**.
 2. Select tomorrow as the departure date.
 3. Click **Search flights** to see two sample departures and their fares in rupees.
-4. Click **Book Now** and enter a fictional name and email address.
+4. Click **Book Now**, select an available seat and enter a fictional name and email address.
 5. Click **Confirm demo booking** to see the trip summary, or **Cancel** to return to the results.
 
 ## My Bookings
 
-Refresh the page in the same browser to see saved trips under **My Bookings**. Choose **Cancel booking** and confirm to remove a trip.
+Each departure has 20 seats. White seats are available, blue marks your selection and grey seats are booked. Refresh the page in the same browser to see saved trips under **My Bookings**. Choose **Cancel booking** and confirm to release the seat. Older bookings without a seat remain visible.
 
 The demo stores the passenger name and trip details in browser localStorage. Anyone using the same browser profile can see them. Clearing site data removes the bookings. The demo does not store email addresses, send emails or reserve real tickets.
 

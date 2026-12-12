@@ -84,6 +84,58 @@ button:hover {
     display: block;
 }
 
+fieldset {
+    margin: 0 0 20px;
+    padding: 12px;
+    min-width: 0;
+    border: 1px solid #899bb0;
+    border-radius: 8px;
+}
+
+#seatMap {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+#seatMap label {
+    position: relative;
+    margin: 0;
+    padding: 10px 0;
+    text-align: center;
+    border: 1px solid #145cce;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+#seatMap label:nth-child(4n+2) {
+    margin-right: 10px;
+}
+
+#seatMap input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+}
+
+#seatMap label:focus-within {
+    outline: 2px solid #173354;
+    outline-offset: 2px;
+}
+
+#seatMap label:has(:checked) {
+    background: #145cce;
+    color: white;
+}
+
+#seatMap label:has(:disabled), button:disabled {
+    background: #e1e6ed;
+    border-color: #ccd3dd;
+    color: #526174;
+    cursor: not-allowed;
+}
+
 #bookings button {
     margin-top: 12px;
     background: #fff0f0;

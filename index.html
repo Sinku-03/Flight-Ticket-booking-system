@@ -37,6 +37,12 @@
     <form id="passengerForm" hidden>
         <h2>Passenger details</h2>
         <p id="trip"></p>
+        <fieldset>
+            <legend>Choose a seat</legend>
+            <p>White = available · Blue = selected · Grey = booked</p>
+            <div id="seatMap"></div>
+            <div id="seatStatus" role="status"></div>
+        </fieldset>
         <p>Use fictional details for this demo.</p>
         <p>
             <label for="passenger">Full name</label>
@@ -46,7 +52,7 @@
             <label for="email">Email</label>
             <input type="email" id="email" required>
         </p>
-        <button type="submit">Confirm demo booking</button>
+        <button id="confirmBooking" type="submit">Confirm demo booking</button>
         <button type="button" id="cancel">Cancel</button>
     </form>
     <p id="confirmation" role="status" hidden></p>
