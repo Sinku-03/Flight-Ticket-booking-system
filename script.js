@@ -136,7 +136,8 @@ passengerForm.onsubmit = function (event) {
     const seat = passengerForm.elements.seat?.value;
     if (!seat) return;
     const summary = trip.textContent + " | Seat " + seat;
-    if (!departed && !saveBooking(name, summary, seat)) {
+    const pnr = departed ? null : saveBooking(name, summary, seat);
+    if (!departed && !pnr) {
         confirmation.hidden = false;
         confirmation.textContent = "Could not save this booking. Check browser storage and try again.";
         return;
@@ -145,7 +146,7 @@ passengerForm.onsubmit = function (event) {
     confirmation.hidden = false;
     confirmation.textContent = departed
         ? "This flight has departed. Please search again."
-        : "Demo booking confirmed for " + name + ". " + summary;
+        : "Demo booking confirmed for " + name + ". PNR " + pnr + " | " + summary;
     confirmation.scrollIntoView({ block: "nearest" });
 };
 
@@ -153,16 +154,32 @@ const storageKey = "flightDemo.bookings";
 const bookingsList = document.getElementById("bookings");
 const bookingStatus = document.getElementById("bookingStatus");
 
+function newPNR(bookings) {
+    let pnr;
+    do {
+        pnr = crypto.randomUUID().slice(0, 8).toUpperCase();
+    } while (bookings.some(b => b.pnr === pnr));
+    return pnr;
+}
+
 function readBookings() {
     const bookings = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
     if (!Array.isArray(bookings) || !bookings.every(b => b &&
         typeof b.id === "string" && typeof b.name === "string" && typeof b.trip === "string")) {
         throw new Error("Invalid booking data");
     }
+    // Assign references once to bookings created before PNR support.
+    if (bookings.some(b => !b.pnr)) {
+        for (const booking of bookings) {
+            if (!booking.pnr) booking.pnr = newPNR(bookings);
+        }
+        localStorage.setItem(storageKey, JSON.stringify(bookings));
+    }
     return bookings;
 }
 
 function saveBooking(name, trip, seat) {
+    let pnr;
     try {
         const bookings = readBookings();
         const flight = flightKey();
@@ -170,13 +187,14 @@ function saveBooking(name, trip, seat) {
             showSeats();
             return false;
         }
-        bookings.unshift({ id: crypto.randomUUID(), name, trip, flight, seat });
+        pnr = newPNR(bookings);
+        bookings.unshift({ id: crypto.randomUUID(), pnr, name, trip, flight, seat });
         localStorage.setItem(storageKey, JSON.stringify(bookings));
     } catch {
         return false;
     }
     showBookings();
-    return true;
+    return pnr;
 }
 
 function cancelBooking(booking) {
@@ -207,13 +225,26 @@ function showBookings() {
         const item = document.createElement("li");
         const name = document.createElement("strong");
         name.textContent = booking.name;
+        const reference = document.createElement("strong");
+        reference.textContent = "PNR " + booking.pnr;
+        reference.className = "pnr";
+        const printButton = document.createElement("button");
+        printButton.textContent = "Print ticket";
+        printButton.className = "printTicket";
+        printButton.onclick = function () {
+            item.classList.add("printing");
+            window.print();
+        };
         const button = document.createElement("button");
         button.textContent = "Cancel booking";
         button.onclick = () => cancelBooking(booking);
-        item.append(name, booking.trip, button);
+        item.append(reference, name, booking.trip, printButton, button);
         bookingsList.append(item);
     }
 }
 
+window.addEventListener("afterprint", function () {
+    document.querySelector("#bookings .printing")?.classList.remove("printing");
+});
 window.addEventListener("storage", showBookings);
 showBookings();

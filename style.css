@@ -142,6 +142,55 @@ fieldset {
     color: #982222;
 }
 
+#bookings .pnr {
+    color: #145cce;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+}
+
+#bookings .printTicket {
+    background: #145cce;
+    color: white;
+}
+
+@media print {
+    body:has(.printing) {
+        padding: 0;
+        background: white;
+    }
+
+    body:has(.printing) > :not(#history),
+    #history:has(.printing) > :not(#bookings),
+    #bookings:has(.printing) li:not(.printing),
+    #bookings button {
+        display: none;
+    }
+
+    #bookings .printing {
+        border: 1px solid #173354;
+        padding: 24px;
+        line-height: 1.8;
+    }
+
+    .printing::before {
+        content: "Flight ticket";
+        display: block;
+        font-size: 24px;
+        font-weight: bold;
+        border-bottom: 1px dashed;
+        margin-bottom: 16px;
+    }
+
+    .printing::after {
+        content: "Demo ticket · Not valid for travel";
+        display: block;
+        border-top: 1px dashed;
+        margin-top: 16px;
+        padding-top: 8px;
+        font-size: 14px;
+    }
+}
+
 #flights, #bookings {
     max-width: 440px;
     margin: 16px auto;

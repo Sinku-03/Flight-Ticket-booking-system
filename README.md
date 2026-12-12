@@ -18,6 +18,8 @@ Download and extract the repository ZIP or clone the repository. Open `index.htm
 
 Each departure has 20 seats. White seats are available, blue marks your selection and grey seats are booked. Refresh the page in the same browser to see saved trips under **My Bookings**. Choose **Cancel booking** and confirm to release the seat. Older bookings without a seat remain visible.
 
-The demo stores the passenger name and trip details in browser localStorage. Anyone using the same browser profile can see them. Clearing site data removes the bookings. The demo does not store email addresses, send emails or reserve real tickets.
+Each booking gets an eight-character demo booking reference (PNR), including older bookings. Under **My Bookings**, click **Print ticket** on the trip you want. Select a printer or **Save as PDF** in the browser print dialog.
+
+The demo stores the PNR, passenger name and trip details in browser localStorage. Anyone using the same browser profile can see them. Clearing site data removes the bookings. The demo does not store email addresses, send emails or reserve real tickets.
 
 The sample routes run in both directions between Delhi and Mumbai, Delhi and Kolkata, and Mumbai and Bengaluru. The schedule repeats daily and hides departures that have already passed according to your device clock.
