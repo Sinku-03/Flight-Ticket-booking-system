@@ -534,7 +534,24 @@ nav {
 .tripType {
     grid-column: 1 / -1;
     display: flex;
-    gap: 24px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+}
+
+#cabin {
+    width: auto;
+    padding: 8px;
+}
+
+.seatMap[data-cabin="Business"] {
+    grid-template-columns: repeat(2, 1fr);
+    column-gap: 32px;
+}
+
+.seatMap[data-cabin="Business"] label {
+    margin: 0;
+    padding: 16px 0;
 }
 
 .tripType label {

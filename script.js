@@ -21,6 +21,7 @@ const seatStatus = document.getElementById("seatStatus");
 const confirmBooking = document.getElementById("confirmBooking");
 
 const roundTrip = document.getElementById("roundTrip");
+const cabin = document.getElementById("cabin");
 const returnDate = document.getElementById("returnDate");
 const returnSection = document.getElementById("returnSection");
 const returnMap = document.getElementById("returnMap");
@@ -83,7 +84,10 @@ function showSeats() {
 function drawSeats(flight, day, seats, seatMap, seatStatus) {
     seatMap.replaceChildren();
     const key = [flight.from, flight.to, flight.airline, flight.time, day].join("|");
-    const taken = state.occupied.filter(b => b.flight === key).flatMap(b => b.seats);
+    const layout = cabins[selectedFlight.cabin].seats;
+    seatMap.dataset.cabin = selectedFlight.cabin;
+    const taken = state.occupied.filter(b => b.flight === key).flatMap(b => b.seats)
+        .filter(seat => layout.includes(seat));
 
     seats.forEach((seat, i) => {
         if (taken.includes(seat)) seats[i] = null;
@@ -95,7 +99,7 @@ function drawSeats(flight, day, seats, seatMap, seatStatus) {
         });
         const next = seats.findIndex(seat => !seat);
         confirmBooking.disabled = !allSeatsSelected();
-        if (20 - taken.length < seats.length) {
+        if (layout.length - taken.length < seats.length) {
             seatStatus.textContent = "Too few seats. Reduce the group size or choose another flight.";
         } else {
             seatStatus.textContent = next === -1 ? "All seats selected." :
@@ -103,30 +107,27 @@ function drawSeats(flight, day, seats, seatMap, seatStatus) {
         }
     }
 
-    for (let row = 1; row <= 5; row++) {
-        for (const letter of "ABCD") {
-            const seat = row + letter;
-            const label = document.createElement("label");
-            const box = document.createElement("input");
-            box.type = "checkbox";
-            box.disabled = taken.includes(seat);
-            box.checked = seats.includes(seat);
-            box.onchange = function () {
-                const index = seats.findIndex(value => !value);
-                if (!box.checked) {
-                    seats[seats.indexOf(seat)] = null;
-                } else if (index !== -1) {
-                    seats[index] = seat;
-                } else {
-                    box.checked = false;
-                    seatStatus.textContent = "Deselect a seat first to change it.";
-                    return;
-                }
-                updateLabels();
-            };
-            label.append(box, seat);
-            seatMap.append(label);
-        }
+    for (const seat of layout) {
+        const label = document.createElement("label");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.disabled = taken.includes(seat);
+        box.checked = seats.includes(seat);
+        box.onchange = function () {
+            const index = seats.findIndex(value => !value);
+            if (!box.checked) {
+                seats[seats.indexOf(seat)] = null;
+            } else if (index !== -1) {
+                seats[index] = seat;
+            } else {
+                box.checked = false;
+                seatStatus.textContent = "Deselect a seat first to change it.";
+                return;
+            }
+            updateLabels();
+        };
+        label.append(box, seat);
+        seatMap.append(label);
     }
     updateLabels();
 }
@@ -217,6 +218,9 @@ form.onsubmit = function (event) {
         return;
     }
 
+    searchResults = searchResults.map(flight => ({
+        ...flight, cabin: cabin.value, fare: flight.fare * cabins[cabin.value].multiplier
+    }));
     airlineFilter.replaceChildren(new Option("All airlines", ""));
     for (const airline of new Set(searchResults.map(flight => flight.airline))) {
         airlineFilter.add(new Option(airline, airline));
@@ -252,7 +256,7 @@ function displayFlights() {
     }
     result.textContent = matches[0].from + " to " + matches[0].to + " · " + date.value +
         (roundTrip.checked ? " · Return " + returnDate.value : "") +
-        " · Showing " + matches.length + " of " + searchResults.length + " options";
+        " · " + matches[0].cabin + " · Showing " + matches.length + " of " + searchResults.length + " options";
     for (const flight of matches) {
         const item = document.createElement("li");
         const airline = document.createElement("strong");
@@ -273,7 +277,7 @@ function displayFlights() {
             if (!state.email) return openAuth(button.onclick);
             clearBooking();
             selectedFlight = flight;
-            trip.textContent = flight.from + " to " + flight.to + " on " + date.value +
+            trip.textContent = flight.cabin + " | " + flight.from + " to " + flight.to + " on " + date.value +
                 " | " + flight.airline + " " + times(flight);
             if (flight.inbound) {
                 trip.textContent += " | Return on " + returnDate.value + " · " +
@@ -418,6 +422,7 @@ paymentForm.onsubmit = async function (event) {
     try {
         const result = await request("book", {
             id: selectedFlight.id,
+            cabin: selectedFlight.cabin,
             revision: selectedFlight.revision,
             date: date.value,
             passengers: Array.from(names.querySelectorAll("input"), el => el.value.trim()),

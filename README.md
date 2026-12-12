@@ -25,6 +25,17 @@ The payment is simulated. Only the method label is included in the trip summary.
 
 The group shares one PNR and one printable ticket. Cancelling the booking releases every seat in the group.
 
+## Choose a cabin
+
+Choose **Economy** or **Business** before searching. The same cabin applies to every passenger and both directions. Search filters, checkout and printed tickets use the selected fare.
+
+| Cabin | Seats per departure | Fare per person |
+| --- | --- | --- |
+| Economy | 20 seats, rows 1–5, A–D | Base fare |
+| Business | 8 seats, rows 6–9, A and D | Twice the base fare |
+
+Admins set the Economy fare. Business fares update automatically. Existing bookings keep their seats and original totals.
+
 ## Try a round trip
 
 Select **Round trip**, enter Delhi to Mumbai, and choose tomorrow for departure and the following day for return. Search results pair each outbound flight with a return that departs after arrival, including overnight flights. The airline and departure filters apply to the outbound flight. Price sorting and the maximum fare use the combined price per passenger.
@@ -33,7 +44,7 @@ With the original sample fares, the 08:30 IndiGo flight and the 14:20 Akasa Air 
 
 ## My Bookings
 
-Each departure has 20 seats. White seats are available, blue marks your selection and grey seats are booked. Seats are shared across users. Regular users can view and cancel their own bookings. An assigned admin can review and cancel any booking.
+White seats are available, blue marks your selection and grey seats are booked. Seats are shared across users. Regular users can view and cancel their own bookings. An assigned admin can review and cancel any booking.
 
 Each booking gets a demo PNR. Click **Print ticket** to print or save as PDF. Choose **Cancel booking** to release all seats on that ticket.
 

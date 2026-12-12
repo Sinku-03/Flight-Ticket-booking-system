@@ -53,6 +53,12 @@
         <div class="tripType">
             <label><input type="radio" name="journey" checked> One-way</label>
             <label><input type="radio" name="journey" id="roundTrip"> Round trip</label>
+            <label>Cabin
+                <select id="cabin">
+                    <option value="Economy">Economy</option>
+                    <option value="Business">Business (2× fare)</option>
+                </select>
+            </label>
         </div>
         <p>
             <label for="from">From</label>
@@ -196,7 +202,7 @@
             <label>To<input name="to" list="cities" required maxlength="60"></label>
             <label>Departure<input name="time" type="time" required></label>
             <label>Arrival<input name="arrival" type="time" required></label>
-            <label>Fare per passenger (₹)<input name="fare" type="number" required min="1" max="1000000"></label>
+            <label>Economy fare per passenger (₹)<input name="fare" type="number" required min="1" max="1000000"></label>
             <p id="editError" role="alert"></p>
             <button>Save flight</button>
             <button type="button" id="closeEditor">Cancel</button>

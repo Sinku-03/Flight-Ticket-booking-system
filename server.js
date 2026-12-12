@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
-const sampleFlights = require("./flights.js");
+const { sampleFlights, cabins } = require("./flights.js");
 
 const db = new DatabaseSync(require.main === module ? path.join(__dirname, "accounts.sqlite") : ":memory:");
 db.exec(`
@@ -153,7 +153,7 @@ function manage(user, route, data) {
     return state(user);
 }
 
-function validateLeg(data, passengers) {
+function validateLeg(data, passengers, cabin) {
     const { id, date, seats } = data;
     const f = Number.isInteger(id) && findFlight.get(id);
     check(f && f.revision === data.revision, "The schedule or fare changed. Search again.");
@@ -162,7 +162,7 @@ function validateLeg(data, passengers) {
     check(Date.parse(date) > 0 && new Date(date).toISOString().startsWith(date));
     check(new Date(date + "T" + f.time) > new Date(), "Flight has departed.");
     check(Array.isArray(seats) && seats.length === passengers.length && new Set(seats).size === seats.length);
-    check(seats.every(s => typeof s === "string" && /^[1-5][A-D]$/.test(s)));
+    check(seats.every(s => cabin.seats.includes(s)), "Choose seats in the selected cabin.");
 
     const flight = [f.from, f.to, f.airline, f.time, date].join("|");
     const taken = db.prepare("SELECT seats FROM reserved_seats WHERE flight=?").all(flight)
@@ -176,14 +176,15 @@ function validateLeg(data, passengers) {
 }
 
 function reserve(user, data) {
-    const { passengers, method, inbound } = data;
+    const { passengers, method, inbound, cabin = "Economy" } = data;
+    check(typeof cabin === "string" && Object.hasOwn(cabins, cabin), "Invalid cabin.");
     check(["UPI", "Debit card", "Credit card"].includes(method));
     check(Array.isArray(passengers) && passengers.length >= 1 && passengers.length <= 6);
     check(passengers.every(n => typeof n === "string" && n.trim() && n.length <= 80));
     db.exec("BEGIN IMMEDIATE");
     try {
-        const out = validateLeg(data, passengers);
-        const back = inbound ? validateLeg(inbound, passengers) : null;
+        const out = validateLeg(data, passengers, cabins[cabin]);
+        const back = inbound ? validateLeg(inbound, passengers, cabins[cabin]) : null;
         if (back) {
             check(back.f.from.toLowerCase() === out.f.to.toLowerCase() &&
                 back.f.to.toLowerCase() === out.f.from.toLowerCase(), "Invalid return route.");
@@ -193,8 +194,8 @@ function reserve(user, data) {
         const name = passengers.map((n,i) => n.trim() + (back ?
             " (Outbound " + out.seats[i] + ", return " + back.seats[i] + ")" :
             " (Seat " + out.seats[i] + ")")).join(", ");
-        const total = (out.f.fare + (back?.f.fare || 0)) * passengers.length;
-        const trip = out.summary + (back ? " | Return: " + back.summary : "") +
+        const total = (out.f.fare + (back?.f.fare || 0)) * cabins[cabin].multiplier * passengers.length;
+        const trip = cabin + " | " + out.summary + (back ? " | Return: " + back.summary : "") +
             " | Total ₹" + total.toLocaleString("en-IN") + " | Demo payment via " + method;
         const pnr = crypto.randomBytes(5).toString("hex").toUpperCase();
         db.prepare("INSERT INTO tickets VALUES(?,?,?,?,?,?)")
