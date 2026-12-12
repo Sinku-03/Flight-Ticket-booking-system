@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flight Ticket Booking System</title>
+</head>
+<body>
+    <h1>Flight Ticket Booking System</h1>
+
+    <form id="flightForm">
+        <p>
+            <label for="from">From</label>
+            <input type="text" id="from" required>
+        </p>
+        <p>
+            <label for="to">To</label>
+            <input type="text" id="to" required>
+        </p>
+        <p>
+            <label for="date">Departure date</label>
+            <input type="date" id="date" required>
+        </p>
+        <button type="submit">Show trip details</button>
+    </form>
+
+    <p id="result" aria-live="polite"></p>
+
+    <script>
+        document.getElementById("flightForm").onsubmit = function (event) {
+            event.preventDefault();
+
+            const from = document.getElementById("from").value.trim();
+            const to = document.getElementById("to").value.trim();
+            const date = document.getElementById("date").value;
+            const result = document.getElementById("result");
+
+            if (!from || !to || from.toLowerCase() === to.toLowerCase()) {
+                result.textContent = "Enter two different cities.";
+            } else {
+                result.textContent = from + " to " + to + " on " + date;
+            }
+        };
+    </script>
+</body>
+</html>
