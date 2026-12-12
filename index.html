@@ -57,6 +57,33 @@
         <option value="Bengaluru">
         <option value="Kolkata">
     </datalist>
+    <section id="filters" aria-label="Filter and sort flights" hidden>
+        <label>Airline
+            <select id="airlineFilter">
+                <option value="">All airlines</option>
+            </select>
+        </label>
+        <label>Max fare per person (₹)
+            <input id="maxFare" type="number" min="0" placeholder="No limit">
+        </label>
+        <label>Departure
+            <select id="timeFilter">
+                <option value="">Any time</option>
+                <option value="morning">Before noon</option>
+                <option value="afternoon">Noon to 6 pm</option>
+                <option value="evening">6 pm onwards</option>
+            </select>
+        </label>
+        <label>Sort by
+            <select id="sort">
+                <option value="early">Earliest first</option>
+                <option value="late">Latest first</option>
+                <option value="low">Lowest fare</option>
+                <option value="high">Highest fare</option>
+            </select>
+        </label>
+        <button type="button" id="resetFilters">Reset</button>
+    </section>
     <ul id="flights"></ul>
     <form id="passengerForm" hidden>
         <h2>Passenger details</h2>

@@ -137,8 +137,27 @@ function clearBooking() {
 
 document.getElementById("cancel").onclick = clearBooking;
 
+const filters = document.getElementById("filters");
+const airlineFilter = document.getElementById("airlineFilter");
+const maxFare = document.getElementById("maxFare");
+const timeFilter = document.getElementById("timeFilter");
+const sort = document.getElementById("sort");
+let searchResults = [];
+
+function resetFilters() {
+    airlineFilter.value = "";
+    maxFare.value = "";
+    timeFilter.value = "";
+    sort.value = "early";
+    displayFlights();
+}
+
+filters.oninput = displayFlights;
+document.getElementById("resetFilters").onclick = resetFilters;
+
 form.oninput = function () {
     clearBooking();
+    filters.hidden = true;
     result.textContent = "";
     list.replaceChildren();
 };
@@ -146,6 +165,7 @@ form.oninput = function () {
 form.onsubmit = function (event) {
     event.preventDefault();
     clearBooking();
+    filters.hidden = true;
     list.replaceChildren();
 
     const from = document.getElementById("from").value.trim().toLowerCase();
@@ -156,18 +176,52 @@ form.onsubmit = function (event) {
         return;
     }
 
-    const matches = flights.filter(function (flight) {
+    searchResults = flights.filter(function (flight) {
         return flight.from.toLowerCase() === from &&
             flight.to.toLowerCase() === to &&
             new Date(date.value + "T" + flight.time) > new Date();
     });
 
-    if (matches.length === 0) {
+    if (searchResults.length === 0) {
         result.textContent = "No flights found. Try Delhi to Mumbai for tomorrow.";
         return;
     }
 
-    result.textContent = matches[0].from + " to " + matches[0].to + " · " + date.value + " (demo)";
+    airlineFilter.replaceChildren(new Option("All airlines", ""));
+    for (const airline of new Set(searchResults.map(flight => flight.airline))) {
+        airlineFilter.add(new Option(airline, airline));
+    }
+    filters.hidden = false;
+    resetFilters();
+};
+
+function displayFlights() {
+    list.replaceChildren();
+    if (!maxFare.validity.valid) {
+        result.textContent = "Enter a whole number of rupees, zero or more.";
+        return;
+    }
+    const matches = searchResults.filter(function (flight) {
+        const period = flight.time < "12:00" ? "morning" :
+            flight.time < "18:00" ? "afternoon" : "evening";
+        return (!airlineFilter.value || flight.airline === airlineFilter.value) &&
+            (!timeFilter.value || period === timeFilter.value) &&
+            (!maxFare.value || flight.fare <= Number(maxFare.value));
+    });
+
+    matches.sort(function (a, b) {
+        if (sort.value === "low") return a.fare - b.fare;
+        if (sort.value === "high") return b.fare - a.fare;
+        if (sort.value === "late") return b.time.localeCompare(a.time);
+        return a.time.localeCompare(b.time);
+    });
+
+    if (!matches.length) {
+        result.textContent = "No flights match these filters. Try Reset.";
+        return;
+    }
+    result.textContent = matches[0].from + " to " + matches[0].to + " · " + date.value +
+        " · Showing " + matches.length + " of " + searchResults.length + " demo flights";
     for (const flight of matches) {
         const item = document.createElement("li");
         const airline = document.createElement("strong");
@@ -191,7 +245,7 @@ form.onsubmit = function (event) {
         item.append(button);
         list.append(item);
     }
-};
+}
 
 passengerForm.onsubmit = function (event) {
     event.preventDefault();

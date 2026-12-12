@@ -11,6 +11,7 @@ Download and extract the repository ZIP or clone the repository. Open `index.htm
 1. Enter **Delhi** in **From** and **Mumbai** in **To**.
 2. Select tomorrow as the departure date.
 3. Click **Search flights** to see two sample departures and their fares in rupees.
+   Filter by airline, maximum fare per person or departure time. Sort by fare or departure time. **Reset** restores all results for the route and date.
 4. Click **Book Now** and choose the passenger count to see the total fare.
 5. Select seats in passenger order. To change a seat, deselect it and choose another. Check the seat beside each passenger before confirming.
 6. Enter a fictional name for each passenger and one contact email. Click **Confirm demo booking**.

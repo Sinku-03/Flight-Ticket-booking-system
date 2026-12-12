@@ -277,6 +277,32 @@ fieldset {
     }
 }
 
+#filters:not([hidden]) {
+    display: grid;
+    width: min(92%, 1000px);
+    margin: 20px auto;
+    grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+    align-items: end;
+    gap: 12px;
+}
+
+#filters label {
+    margin: 0;
+    font-size: 14px;
+}
+
+#filters select, #filters input, #resetFilters {
+    height: 44px;
+    margin-top: 6px;
+    background: white;
+    font-weight: normal;
+}
+
+#resetFilters {
+    color: #145cce;
+    border: 1px solid #145cce;
+}
+
 @media screen and (max-width: 800px) {
     #flightForm, #flights li {
         grid-template-columns: repeat(2, minmax(0, 1fr));
