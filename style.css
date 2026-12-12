@@ -333,6 +333,43 @@ fieldset {
     }
 }
 
+#dashboard {
+    width: min(92%, 1000px);
+    margin: 32px auto;
+    overflow-wrap: anywhere;
+}
+
+#dashboard details {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    margin: 12px 0;
+}
+
+#dashboard summary {
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#dashboard ul {
+    padding: 0;
+    margin-bottom: 0;
+}
+
+#dashboard li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    border-top: 1px solid #cad7e7;
+    padding: 12px 0;
+}
+
+#dashboard button {
+    width: auto;
+    flex-shrink: 0;
+}
+
 @media print {
     body:has(.printing) {
         padding: 0;
@@ -394,7 +431,33 @@ fieldset {
     color: #173354;
 }
 
-#checkout {
+nav {
+    flex-wrap: wrap;
+    padding: 12px 0;
+}
+
+#account {
+    width: auto;
+    background: white;
+    color: #123d77;
+    padding: 9px 15px;
+}
+
+#authForm input {
+    margin-bottom: 14px;
+}
+
+#authError {
+    color: #982222;
+}
+
+#switchAuth, #closeAuth {
+    margin-top: 10px;
+    background: #eef5ff;
+    color: #173354;
+}
+
+#auth, #checkout {
     width: min(92%, 450px);
     padding: 0;
     border: 0;
@@ -403,7 +466,7 @@ fieldset {
     overflow-wrap: anywhere;
 }
 
-#checkout::backdrop {
+#auth::backdrop, #checkout::backdrop {
     background: #102d5699;
 }
 

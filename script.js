@@ -7,17 +7,6 @@ const today = new Date();
 today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
 date.min = today.toISOString().slice(0, 10);
 
-// Sample departures repeat every day.
-const flights = [
-    { from: "Delhi", to: "Mumbai", airline: "IndiGo", time: "08:30", fare: 4500 },
-    { from: "Delhi", to: "Mumbai", airline: "Air India", time: "16:00", fare: 5200 },
-    { from: "Mumbai", to: "Delhi", airline: "Akasa Air", time: "14:20", fare: 4100 },
-    { from: "Delhi", to: "Kolkata", airline: "Air India", time: "12:30", fare: 4800 },
-    { from: "Kolkata", to: "Delhi", airline: "IndiGo", time: "18:10", fare: 4600 },
-    { from: "Mumbai", to: "Bengaluru", airline: "IndiGo", time: "10:45", fare: 3500 },
-    { from: "Bengaluru", to: "Mumbai", airline: "Akasa Air", time: "19:20", fare: 3900 }
-];
-
 const passengerForm = document.getElementById("passengerForm");
 const trip = document.getElementById("trip");
 const confirmation = document.getElementById("confirmation");
@@ -69,13 +58,7 @@ function showSeats() {
     if (!selectedFlight) return;
     seatMap.replaceChildren();
     confirmBooking.disabled = true;
-    let taken;
-    try {
-        taken = occupiedSeats(readBookings());
-    } catch {
-        seatStatus.textContent = "Could not load seat availability.";
-        return;
-    }
+    const taken = occupiedSeats(state.occupied);
 
     seats.forEach((seat, i) => {
         if (taken.includes(seat)) seats[i] = null;
@@ -176,14 +159,14 @@ form.onsubmit = function (event) {
         return;
     }
 
-    searchResults = flights.filter(function (flight) {
-        return flight.from.toLowerCase() === from &&
+    searchResults = flights.filter(function (flight, index) {
+        return !state.paused.includes(index) && flight.from.toLowerCase() === from &&
             flight.to.toLowerCase() === to &&
             new Date(date.value + "T" + flight.time) > new Date();
     });
 
     if (searchResults.length === 0) {
-        result.textContent = "No flights found. Try Delhi to Mumbai for tomorrow.";
+        result.textContent = "No flights found. Try another route or departure date.";
         return;
     }
 
@@ -234,6 +217,7 @@ function displayFlights() {
         const button = document.createElement("button");
         button.textContent = "Book Now";
         button.onclick = function () {
+            if (!state.email) return openAuth(button.onclick);
             clearBooking();
             selectedFlight = flight;
             trip.textContent = flight.from + " to " + flight.to + " on " + date.value +
@@ -268,99 +252,144 @@ passengerForm.onsubmit = function (event) {
     checkout.showModal();
 };
 
-paymentForm.onsubmit = function (event) {
+const bookingsList = document.getElementById("bookings");
+const bookingStatus = document.getElementById("bookingStatus");
+const account = document.getElementById("account");
+const auth = document.getElementById("auth");
+const authForm = document.getElementById("authForm");
+const authError = document.getElementById("authError");
+const password = document.getElementById("password");
+const switchAuth = document.getElementById("switchAuth");
+const submitAuth = document.getElementById("submitAuth");
+let state = { email: null, bookings: [], occupied: [], paused: [] };
+let registering = false;
+let resumeBooking = null;
+
+async function request(action, data = {}) {
+    let response;
+    try {
+        response = await fetch("/" + action, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ account: state.email, ...data })
+        });
+    } catch {
+        throw new Error("Start the local server and open http://127.0.0.1:3000.");
+    }
+    if (!response.headers.get("content-type")?.includes("application/json")) {
+        throw new Error("Open http://127.0.0.1:3000 using the Node.js server.");
+    }
+    const result = await response.json();
+    if (response.status === 401) location.reload();
+    if (!response.ok) throw new Error(result.error);
+    if (state.email !== result.email) {
+        if (checkout.open) checkout.close();
+        clearBooking();
+    }
+    const scheduleChanged = state.paused.join() !== result.paused.join();
+    state = result;
+    if (scheduleChanged && searchResults.length && !filters.hidden) {
+        if (checkout.open) checkout.close();
+        form.requestSubmit();
+    }
+    showBookings();
+    showDashboard();
+    return result;
+}
+
+function authMode(register) {
+    registering = register;
+    authError.textContent = "";
+    password.value = "";
+    password.autocomplete = register ? "new-password" : "current-password";
+    submitAuth.textContent = register ? "Register" : "Sign in";
+    document.getElementById("authTitle").textContent = submitAuth.textContent;
+    switchAuth.textContent = register ? "Already registered? Sign in" : "Create an account";
+}
+
+function openAuth(resume) {
+    if (location.protocol === "file:") {
+        alert("Run Start.cmd and open http://127.0.0.1:3000 to use accounts.");
+        return;
+    }
+    resumeBooking = resume;
+    authMode(false);
+    auth.showModal();
+}
+
+switchAuth.onclick = () => authMode(!registering);
+document.getElementById("closeAuth").onclick = () => auth.close();
+auth.onclose = () => authForm.reset();
+authForm.onsubmit = async function (event) {
+    event.preventDefault();
+    submitAuth.disabled = true;
+    try {
+        await request(registering ? "register" : "login", {
+            email: document.getElementById("accountEmail").value,
+            password: password.value
+        });
+        auth.close();
+        if (resumeBooking) resumeBooking();
+    } catch (error) {
+        authError.textContent = error.message;
+    } finally {
+        submitAuth.disabled = false;
+    }
+};
+
+account.onclick = async function () {
+    if (!state.email) return openAuth(null);
+    try {
+        await request("logout");
+        location.reload();
+    } catch (error) {
+        alert(error.message);
+    }
+};
+
+paymentForm.onsubmit = async function (event) {
     event.preventDefault();
     if (!checkout.open || !selectedFlight || !method.value) return;
     checkout.close();
-    const name = paymentNames.textContent;
-    const departed = new Date(date.value + "T" + selectedFlight.time) <= new Date();
-    const summary = trip.textContent + " | " + fare.textContent + " | Demo payment via " + method.value;
-    const pnr = departed ? null : saveBooking(name, summary, seats);
-    if (!departed && !pnr) {
-        confirmation.hidden = false;
-        confirmation.textContent = "Could not save. Check seat availability and browser storage, then try again.";
-        return;
+    confirmBooking.disabled = true;
+    try {
+        const result = await request("book", {
+            index: flights.indexOf(selectedFlight),
+            date: date.value,
+            passengers: Array.from(names.querySelectorAll("input"), el => el.value.trim()),
+            seats,
+            method: method.value
+        });
+        const ticket = result.bookings.find(b => b.pnr === result.pnr);
+        clearBooking();
+        confirmation.textContent = "Demo payment successful. PNR " + ticket.pnr + " | " +
+            ticket.name + " | " + ticket.trip;
+    } catch (error) {
+        await refresh();
+        confirmation.textContent = error.message;
     }
-    clearBooking();
     confirmation.hidden = false;
-    confirmation.textContent = departed
-        ? "This flight has departed. Please search again."
-        : "Demo payment successful. Booking confirmed for " + name + ". PNR " + pnr + " | " + summary;
     confirmation.scrollIntoView({ block: "nearest" });
 };
 
-const storageKey = "flightDemo.bookings";
-const bookingsList = document.getElementById("bookings");
-const bookingStatus = document.getElementById("bookingStatus");
-
-function newPNR(bookings) {
-    let pnr;
-    do {
-        pnr = crypto.randomUUID().slice(0, 8).toUpperCase();
-    } while (bookings.some(b => b.pnr === pnr));
-    return pnr;
-}
-
-function readBookings() {
-    const bookings = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
-    if (!Array.isArray(bookings) || !bookings.every(b => b &&
-        typeof b.id === "string" && typeof b.name === "string" && typeof b.trip === "string")) {
-        throw new Error("Invalid booking data");
-    }
-    // Assign references once to bookings created before PNR support.
-    if (bookings.some(b => !b.pnr)) {
-        for (const booking of bookings) {
-            if (!booking.pnr) booking.pnr = newPNR(bookings);
-        }
-        localStorage.setItem(storageKey, JSON.stringify(bookings));
-    }
-    return bookings;
-}
-
-function saveBooking(name, trip, seats) {
-    let pnr;
+async function cancelBooking(booking) {
+    if (!confirm("Cancel booking " + booking.pnr + "?")) return;
     try {
-        const bookings = readBookings();
-        const flight = flightKey();
-        const taken = occupiedSeats(bookings);
-        if (seats.some(seat => taken.includes(seat))) {
-            showSeats();
-            return false;
-        }
-        pnr = newPNR(bookings);
-        bookings.unshift({ id: crypto.randomUUID(), pnr, name, trip, flight, seats });
-        localStorage.setItem(storageKey, JSON.stringify(bookings));
-    } catch {
-        return false;
+        await request("cancel", { pnr: booking.pnr });
+        confirmation.hidden = true;
+    } catch (error) {
+        bookingStatus.textContent = error.message;
     }
-    showBookings();
-    return pnr;
-}
-
-function cancelBooking(booking) {
-    if (!confirm("Cancel the booking for " + booking.name + "?")) return;
-    try {
-        const remaining = readBookings().filter(b => b.id !== booking.id);
-        localStorage.setItem(storageKey, JSON.stringify(remaining));
-    } catch {
-        bookingStatus.textContent = "Could not cancel this booking. Check browser storage.";
-        return;
-    }
-    confirmation.hidden = true;
-    showBookings();
 }
 
 function showBookings() {
     showSeats();
     bookingsList.replaceChildren();
-    let bookings;
-    try {
-        bookings = readBookings();
-    } catch {
-        bookingStatus.textContent = "Could not load saved bookings.";
-        return;
-    }
-    bookingStatus.textContent = bookings.length ? "" : "No bookings yet.";
+    const { email, bookings } = state;
+    account.textContent = email ? "Log out" : "Sign in / Register";
+    document.getElementById("identity").textContent = email ?
+        "Signed in as " + email : "Sign in to see your demo bookings.";
+    bookingStatus.textContent = email && !bookings.length ? "No bookings yet." : "";
     for (const booking of bookings) {
         const item = document.createElement("li");
         const name = document.createElement("strong");
@@ -386,13 +415,73 @@ function showBookings() {
 window.addEventListener("afterprint", function () {
     document.querySelector("#bookings .printing")?.classList.remove("printing");
 });
-window.addEventListener("storage", function (event) {
-    if (event.key !== storageKey && event.key !== null) return;
-    if (checkout.open) {
-        checkout.close();
-        confirmation.hidden = false;
-        confirmation.textContent = "Saved bookings changed. Review your seats before continuing.";
+function showDashboard() {
+    const dashboard = state.dashboard;
+    document.getElementById("adminLink").hidden = !dashboard;
+    document.getElementById("dashboard").hidden = !dashboard;
+    const schedule = document.getElementById("schedule");
+    const users = document.getElementById("users");
+    const tickets = document.getElementById("tickets");
+    schedule.replaceChildren();
+    users.replaceChildren();
+    tickets.replaceChildren();
+    if (!dashboard) return;
+
+    document.getElementById("totals").textContent =
+        (flights.length - state.paused.length) + " active departures · " +
+        dashboard.users.length + " users · " + dashboard.tickets.length + " bookings";
+
+    function row(list, text, action, route, data) {
+        const item = document.createElement("li");
+        item.textContent = text;
+        if (action) {
+            const button = document.createElement("button");
+            button.textContent = action;
+            button.onclick = async () => {
+                if (!confirm(action + "?\n" + text)) return;
+                const status = document.getElementById("adminStatus");
+                button.disabled = true;
+                try {
+                    await request("admin/" + route, data);
+                    status.textContent = "Updated successfully.";
+                    if (route === "cancel") confirmation.hidden = true;
+                } catch (error) {
+                    status.textContent = error.message;
+                    button.disabled = false;
+                }
+            };
+            item.append(button);
+        }
+        list.append(item);
     }
-    showBookings();
+
+    flights.forEach((flight, id) => {
+        const paused = state.paused.includes(id);
+        row(schedule, flight.from + " → " + flight.to + " · " + flight.airline + " · " + flight.time,
+            paused ? "Resume" : "Pause", "flight", { id, enabled: paused });
+    });
+    for (const user of dashboard.users) {
+        const label = user.email + (user.privileged ? " (Admin)" : user.blocked ? " (Suspended)" : "");
+        row(users, label, user.privileged ? null : user.blocked ? "Reactivate" : "Suspend",
+            "user", { id: user.id, enabled: Boolean(user.blocked) });
+    }
+    if (!dashboard.tickets.length) tickets.textContent = "No bookings yet.";
+    for (const ticket of dashboard.tickets) {
+        row(tickets, ticket.pnr + " · " + ticket.email + " · " + ticket.name + " · " + ticket.trip,
+            "Cancel booking", "cancel", { pnr: ticket.pnr });
+    }
+}
+
+async function refresh() {
+    try {
+        await request("state");
+    } catch (error) {
+        bookingStatus.textContent = error.message;
+        showSeats();
+    }
+}
+
+window.addEventListener("pageshow", refresh);
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !checkout.open) refresh();
 });
-showBookings();

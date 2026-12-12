@@ -12,6 +12,8 @@
             <a class="brand" href="#search"><span aria-hidden="true">✈︎</span> Skyfall</a>
             <a href="#search">Flights</a>
             <a href="#history">My Bookings</a>
+            <a href="#dashboard" id="adminLink" hidden>Admin</a>
+            <button id="account" type="button">Sign in / Register</button>
         </nav>
         <div class="banner">
             <div>
@@ -33,6 +35,20 @@
         </div>
     </header>
 
+    <dialog id="auth" aria-labelledby="authTitle">
+        <form id="authForm">
+            <h2 id="authTitle">Sign in</h2>
+            <p>Local demo only. Use a fictional email and a unique test password.</p>
+            <label for="accountEmail">Email</label>
+            <input id="accountEmail" type="email" autocomplete="username" maxlength="150" required>
+            <label for="password">Password (8–128 characters)</label>
+            <input id="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required>
+            <p id="authError" role="alert"></p>
+            <button id="submitAuth">Sign in</button>
+            <button type="button" id="switchAuth">Create an account</button>
+            <button type="button" id="closeAuth">Cancel</button>
+        </form>
+    </dialog>
     <form id="flightForm">
         <p>
             <label for="from">From</label>
@@ -134,10 +150,30 @@
     <p id="confirmation" role="status" hidden></p>
     <section id="history">
         <h2>My Bookings</h2>
-        <p>Demo bookings are saved in this browser only. Use fictional names.</p>
+        <p id="identity">Sign in to see your demo bookings.</p>
         <p id="bookingStatus" role="status"></p>
         <ul id="bookings"></ul>
     </section>
+    <section id="dashboard" hidden>
+        <h2>Admin dashboard</h2>
+        <p id="totals"></p>
+        <p id="adminStatus" role="status"></p>
+        <details open>
+            <summary>Flight schedule</summary>
+            <p>Pausing a daily departure stops new bookings for all dates. Existing tickets stay valid.</p>
+            <ul id="schedule"></ul>
+        </details>
+        <details>
+            <summary>Users</summary>
+            <p>Suspending a user ends their sessions and prevents sign-in. Their bookings stay saved.</p>
+            <ul id="users"></ul>
+        </details>
+        <details>
+            <summary>All bookings</summary>
+            <ul id="tickets"></ul>
+        </details>
+    </section>
+    <script src="flights.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

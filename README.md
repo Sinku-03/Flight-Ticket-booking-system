@@ -4,7 +4,11 @@ I'm rebuilding my BCA project using HTML, CSS and JavaScript. You can search sam
 
 ## How to run
 
-Download and extract the repository ZIP or clone the repository. Open `index.html` in a browser. No installation or server is required.
+1. Install Node.js 24 or later. No npm packages are needed.
+2. In the project folder, run `node server.js` or double-click `Start.cmd` on Windows. Keep the terminal open.
+3. Open [Skyfall](http://127.0.0.1:3000). Opening `index.html` directly or using GitHub Pages only supports browsing flights.
+4. Choose **Sign in / Register** and then **Create an account**. Use a fictional email and a unique demo password of at least eight characters. Registration signs you in.
+5. Choose **Log out** to end the session. Sign back in with the same email to see your bookings. Sessions expire after eight hours or when the server restarts.
 
 ## Try a search
 
@@ -23,10 +27,26 @@ The group shares one PNR and one printable ticket. Cancelling the booking releas
 
 ## My Bookings
 
-Each departure has 20 seats. White seats are available, blue marks your selection and grey seats are booked. Refresh the page in the same browser to see saved trips under **My Bookings**. Choose **Cancel booking** and confirm to release the seat. Older bookings without a seat remain visible.
+Each departure has 20 seats. White seats are available, blue marks your selection and grey seats are booked. Seats are shared across users. Regular users can view and cancel their own bookings. An assigned admin can review and cancel any booking.
 
-Each booking gets an eight-character demo booking reference (PNR), including older bookings. Under **My Bookings**, click **Print ticket** on the trip you want. Select a printer or **Save as PDF** in the browser print dialog.
+Each booking gets a demo PNR. Click **Print ticket** to print or save as PDF. Choose **Cancel booking** to release all seats on that ticket.
 
-The demo stores the PNR, passenger name and trip details in browser localStorage. Anyone using the same browser profile can see them. Clearing site data removes the bookings. The demo does not store email addresses, send emails or reserve real tickets.
+## Optional admin dashboard
 
-The sample routes run in both directions between Delhi and Mumbai, Delhi and Kolkata, and Mumbai and Bengaluru. The schedule repeats daily and hides departures that have already passed according to your device clock.
+All new accounts are regular users. The project owner can assign one admin from the project terminal. To keep the first two accounts as regular users, register a separate third account. If its database ID is 3, run the following command in a second terminal.
+
+```bash
+node server.js admin 3
+```
+
+The number is the existing account ID. Assigning a different ID replaces the previous admin. Refresh the page while signed in to the chosen account and select **Admin** in the navigation bar.
+
+- Pause or resume daily departures across all dates. Pausing keeps existing bookings.
+- Suspend or reactivate regular accounts. Suspension ends their sessions and preserves their tickets.
+- Review all bookings and cancel a group reservation to release its seats.
+
+## Local data
+
+The Node.js server stores account emails, salted password hashes and demo tickets in `accounts.sqlite`. Git ignores this database. Use fictional data only. Previous browser-only bookings remain in the original browser storage and are separate from account bookings.
+
+The sample routes run in both directions between Delhi and Mumbai, Delhi and Kolkata, and Mumbai and Bengaluru. This is a local learning project with no real airline reservations or payments.
