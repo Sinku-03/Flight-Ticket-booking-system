@@ -72,3 +72,18 @@ button:hover {
     text-align: center;
     overflow-wrap: anywhere;
 }
+
+#flights {
+    max-width: 440px;
+    margin: 16px auto;
+    padding: 0;
+    list-style: none;
+}
+
+#flights li {
+    background: white;
+    border-left: 4px solid #145cce;
+    border-radius: 6px;
+    padding: 16px;
+    margin-bottom: 10px;
+}

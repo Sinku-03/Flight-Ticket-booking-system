@@ -12,36 +12,28 @@
     <form id="flightForm">
         <p>
             <label for="from">From</label>
-            <input type="text" id="from" required>
+            <input type="text" list="cities" id="from" required>
         </p>
         <p>
             <label for="to">To</label>
-            <input type="text" id="to" required>
+            <input type="text" list="cities" id="to" required>
         </p>
         <p>
             <label for="date">Departure date</label>
             <input type="date" id="date" required>
         </p>
-        <button type="submit">Show trip details</button>
+        <button type="submit">Search flights</button>
     </form>
 
     <p id="result" aria-live="polite"></p>
 
-    <script>
-        document.getElementById("flightForm").onsubmit = function (event) {
-            event.preventDefault();
-
-            const from = document.getElementById("from").value.trim();
-            const to = document.getElementById("to").value.trim();
-            const date = document.getElementById("date").value;
-            const result = document.getElementById("result");
-
-            if (!from || !to || from.toLowerCase() === to.toLowerCase()) {
-                result.textContent = "Enter two different cities.";
-            } else {
-                result.textContent = from + " to " + to + " on " + date;
-            }
-        };
-    </script>
+    <datalist id="cities">
+        <option value="Delhi">
+        <option value="Mumbai">
+        <option value="Bengaluru">
+        <option value="Kolkata">
+    </datalist>
+    <ul id="flights"></ul>
+    <script src="script.js"></script>
 </body>
 </html>
