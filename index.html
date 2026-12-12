@@ -204,6 +204,29 @@
     <section id="dashboard" hidden>
         <h2>Admin dashboard</h2>
         <p id="totals"></p>
+        <section id="analytics" aria-label="Booking statistics">
+            <div id="metrics"></div>
+            <p id="analyticsNote"></p>
+            <div id="charts" hidden>
+                <div>
+                    <h3>Top 5 routes</h3>
+                    <label>Rank by
+                        <select id="routeMetric">
+                            <option value="seats">Seats booked</option>
+                            <option value="bookings">Bookings</option>
+                        </select>
+                    </label>
+                    <div id="routesChart"></div>
+                    <small>Round trips count in both directions.</small>
+                </div>
+                <div>
+                    <h3>Passengers by cabin</h3>
+                    <div id="cabinChart"></div>
+                    <h3>Bookings by trip type</h3>
+                    <div id="tripChart"></div>
+                </div>
+            </div>
+        </section>
         <p id="adminStatus" role="status"></p>
         <details open>
             <summary>Flight schedule</summary>

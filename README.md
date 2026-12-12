@@ -70,6 +70,12 @@ The number is the existing account ID. Assigning a different ID replaces the pre
 - Suspend or reactivate regular accounts. Suspension ends their sessions and preserves their tickets.
 - Review all bookings and cancel a group reservation to release its seats.
 
+### Booking analytics
+
+The admin dashboard counts saved bookings, passengers and round trips. Simulated revenue uses each booking’s original total, even after a fare change. Cancellation removes the booking from all metrics. Older tickets with unreadable totals are flagged and excluded from revenue.
+
+Rank the top five routes by seats booked or bookings. A round trip counts once in each direction on the route chart and once overall. The other charts show passengers by cabin and bookings by trip type. Refresh the dashboard to see bookings made in another browser.
+
 ## Local data
 
 The Node.js server stores account emails, salted password hashes and demo tickets in `accounts.sqlite`. Git ignores this database. Use fictional data only. Previous browser-only bookings remain in the original browser storage and are separate from account bookings.

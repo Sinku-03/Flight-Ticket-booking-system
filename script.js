@@ -602,6 +602,59 @@ editFlight.onsubmit = async function (event) {
     }
 };
 
+const routeMetric = document.getElementById("routeMetric");
+
+function drawBars(id, rows, max) {
+    const chart = document.getElementById(id);
+    chart.replaceChildren();
+    for (const [label, number] of rows) {
+        const row = document.createElement("div");
+        row.className = "chartRow";
+        const value = document.createElement("strong");
+        value.textContent = number.toLocaleString("en-IN");
+        const bar = document.createElement("span");
+        bar.style.width = (100 * number / max) + "%";
+        row.append(label, value, bar);
+        chart.append(row);
+    }
+}
+
+function drawRoutes() {
+    if (!state.dashboard) return;
+    const metric = routeMetric.value;
+    const routes = [...state.dashboard.analytics.routes]
+        .sort((a, b) => b[metric] - a[metric] || a.label.localeCompare(b.label))
+        .slice(0, 5);
+    drawBars("routesChart", routes.map(r => [r.label, r[metric]]), routes[0]?.[metric] || 1);
+}
+
+routeMetric.onchange = drawRoutes;
+
+function showAnalytics(dashboard) {
+    const stats = dashboard.analytics;
+    const count = dashboard.tickets.length;
+    const metrics = document.getElementById("metrics");
+    metrics.replaceChildren();
+    for (const [label, value] of [
+        ["Bookings", count], ["Passengers", stats.passengers],
+        ["Round trips", stats.roundTrips], ["Simulated revenue", "₹" + stats.revenue.toLocaleString("en-IN")]
+    ]) {
+        const card = document.createElement("div");
+        const amount = document.createElement("strong");
+        amount.textContent = value;
+        card.append(label, amount);
+        metrics.append(card);
+    }
+    const note = document.getElementById("analyticsNote");
+    note.textContent = count ? "Includes saved bookings only. Cancelled bookings are excluded." :
+        "No bookings yet. Confirm a demo booking to see the charts.";
+    if (stats.missing) note.textContent += " Bookings without a recorded fare excluded from revenue: " + stats.missing;
+    document.getElementById("charts").hidden = !count;
+    drawRoutes();
+    drawBars("cabinChart", Object.entries(stats.cabins), stats.passengers || 1);
+    drawBars("tripChart", [["One-way", count - stats.roundTrips], ["Round trip", stats.roundTrips]], count || 1);
+}
+
 function showDashboard() {
     const dashboard = state.dashboard;
     document.getElementById("adminLink").hidden = !dashboard;
@@ -619,7 +672,8 @@ function showDashboard() {
 
     document.getElementById("totals").textContent =
         (flights.length - state.paused.length) + " active departures · " +
-        dashboard.users.length + " users · " + dashboard.tickets.length + " bookings";
+        dashboard.users.length + " users";
+    showAnalytics(dashboard);
 
     function row(list, text, action, route, data) {
         const item = document.createElement("li");

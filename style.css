@@ -339,6 +339,73 @@ fieldset {
     overflow-wrap: anywhere;
 }
 
+#metrics, #charts:not([hidden]) {
+    display: grid;
+    gap: 12px;
+}
+
+#metrics {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+}
+
+#charts:not([hidden]) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+}
+
+#metrics > div, #charts > div {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+}
+
+#metrics strong {
+    display: block;
+    font-size: 26px;
+    margin-top: 6px;
+}
+
+#metrics > div:last-child {
+    background: #123d77;
+    color: white;
+}
+
+#analyticsNote, #charts small {
+    color: #536781;
+}
+
+#charts h3:first-child {
+    margin-top: 0;
+}
+
+#routeMetric {
+    width: auto;
+    padding: 6px;
+    margin-left: 6px;
+}
+
+.chartRow {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+    margin: 14px 0;
+    background: linear-gradient(#edf2f9, #edf2f9) bottom / 100% 9px no-repeat;
+}
+
+.chartRow span {
+    grid-column: 1 / -1;
+    height: 9px;
+    border-radius: 6px;
+    background: #145cce;
+}
+
+#cabinChart .chartRow span {
+    background: #087f78;
+}
+
+#tripChart .chartRow span {
+    background: #7354bf;
+}
+
 #dashboard details {
     background: white;
     padding: 20px;

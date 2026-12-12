@@ -22,6 +22,10 @@ db.exec(`
         pnr TEXT PRIMARY KEY REFERENCES tickets(pnr) ON DELETE CASCADE,
         flight TEXT NOT NULL, seats TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS ticket_fares (
+        pnr TEXT PRIMARY KEY REFERENCES tickets(pnr) ON DELETE CASCADE,
+        amount INTEGER NOT NULL, cabin TEXT NOT NULL
+    );
     CREATE VIEW IF NOT EXISTS reserved_seats AS
         SELECT flight,seats FROM tickets UNION ALL SELECT flight,seats FROM return_legs;
     CREATE TABLE IF NOT EXISTS admin (
@@ -111,6 +115,40 @@ function check(condition, message = "Invalid request.", status = 400) {
     if (!condition) throw Object.assign(new Error(message), { status });
 }
 
+function analytics() {
+    const rows = db.prepare(`SELECT t.trip, t.flight, t.seats, r.flight AS inbound, f.amount, f.cabin
+        FROM tickets t LEFT JOIN return_legs r ON r.pnr=t.pnr
+        LEFT JOIN ticket_fares f ON f.pnr=t.pnr`).all();
+    const stats = { revenue: 0, missing: 0, passengers: 0, roundTrips: 0,
+        cabins: { Economy: 0, Business: 0 }, routes: [] };
+    const routes = new Map();
+    for (const row of rows) {
+        const size = JSON.parse(row.seats).length;
+        stats.passengers += size;
+        if (row.inbound) stats.roundTrips++;
+        // Older tickets recorded the original fare only in the printed summary.
+        const legacy = row.amount == null && row.trip.match(/\| Total ₹([\d,]+) \| Demo payment via /);
+        if (row.amount != null) stats.revenue += row.amount;
+        else if (legacy) stats.revenue += Number(legacy[1].replaceAll(",", ""));
+        else stats.missing++;
+        const cabin = row.cabin || (row.trip.startsWith("Business | ") ? "Business" : "Economy");
+        stats.cabins[cabin] += size;
+
+        for (const leg of [row.flight, row.inbound]) {
+            if (!leg) continue;
+            const [from, to] = leg.split("|");
+            const label = from + " → " + to;
+            const key = label.toLowerCase();
+            if (!routes.has(key)) routes.set(key, { label, seats: 0, bookings: 0 });
+            const route = routes.get(key);
+            route.seats += size;
+            route.bookings++;
+        }
+    }
+    stats.routes = [...routes.values()];
+    return stats;
+}
+
 function state(user) {
     const paused = db.prepare("SELECT flight FROM paused").all().map(row => row.flight);
     const flights = db.prepare(scheduleSQL + " ORDER BY id").all();
@@ -123,6 +161,7 @@ function state(user) {
         || { name: "", phone: "", city: "" };
     if (isAdmin(user.id)) {
         result.dashboard = {
+            analytics: analytics(),
             locked: flights.filter(hasTickets).map(f => f.id),
             users: db.prepare(`SELECT id,email,admin.owner IS NOT NULL AS privileged,
                 suspended.owner IS NOT NULL AS blocked FROM users
@@ -217,6 +256,7 @@ function reserve(user, data) {
         const pnr = crypto.randomBytes(5).toString("hex").toUpperCase();
         db.prepare("INSERT INTO tickets VALUES(?,?,?,?,?,?)")
             .run(pnr, user.id, name, trip, out.flight, JSON.stringify(out.seats));
+        db.prepare("INSERT INTO ticket_fares VALUES(?,?,?)").run(pnr, total, cabin);
         if (back) db.prepare("INSERT INTO return_legs VALUES(?,?,?)")
             .run(pnr, back.flight, JSON.stringify(back.seats));
         db.exec("COMMIT");
